@@ -39,12 +39,12 @@ def main() -> int:
         started_epoch = time.time()
         write_status(state="running", started_at=started)
         try:
-            for script in ("run_all.py", "plots.py"):
+            for script in ("run_all.py", "stability.py", "plots.py"):
                 print(f"{now()} starting {script}", flush=True)
                 subprocess.run([sys.executable, "-u", script], cwd=ROOT, check=True)
                 print(f"{now()} finished {script}", flush=True)
             outputs = [ROOT / "results" / name for name in (
-                "data_summary.csv", "model_metrics.csv", "cost_fee_grid.csv",
+                "data_summary.csv", "model_metrics.csv", "cost_fee_grid.csv", "daily_stability.csv",
                 "predictions_BTC-USD.parquet", "predictions_ETH-USD.parquet",
             )]
             outputs += [ROOT / "docs" / f"{stem}.{suffix}"
