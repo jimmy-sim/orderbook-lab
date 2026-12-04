@@ -65,6 +65,7 @@ flowchart LR
 | [`plots.py`](plots.py) | Redraws the figures in this README from the latest results as clean SVGs. |
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
 | [`automation.sh`](automation.sh) | On macOS, installs a daily launchd job that runs the evaluation and redraws the figures. |
+| [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Interactive, read-only demonstration of the order book, leakage controls, model results, and trading costs. |
 | [`tests/`](tests) | Checks the subtle parts on hand-built data (see below). |
 
 ---
@@ -84,6 +85,8 @@ Most "price prediction" projects look great because of a mistake somewhere. Thes
 ## Run it yourself
 
 Requires macOS or Linux, Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+For a guided demonstration, run `uv run --with jupyterlab --frozen jupyter lab` from this directory and open `notebooks/project_walkthrough.ipynb`. It uses current `results/` tables when available and otherwise uses the dated snapshot in `examples/demo_results/`; it never starts the recorder or places trades.
 
 ```bash
 git clone https://github.com/jimmy-sim/orderbook-lab && cd orderbook-lab
