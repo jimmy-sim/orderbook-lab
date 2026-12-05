@@ -45,6 +45,7 @@ def main() -> int:
                 print(f"{now()} finished {script}", flush=True)
             outputs = [ROOT / "results" / name for name in (
                 "data_summary.csv", "model_metrics.csv", "cost_fee_grid.csv", "daily_stability.csv",
+                "fixed_holdout_daily.csv",
                 "predictions_BTC-USD.parquet", "predictions_ETH-USD.parquet",
             )]
             outputs += [ROOT / "docs" / f"{stem}.{suffix}"

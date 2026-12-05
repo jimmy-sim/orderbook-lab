@@ -23,6 +23,7 @@ import polars as pl
 import costs as C
 import evaluate as E
 import features as F
+import fixed_holdout as H
 
 RESULTS = Path(__file__).parent / "results"
 
@@ -48,7 +49,7 @@ def main() -> None:
     products = args.products or sorted(p.name.split("=", 1)[1] for p in (args.data / "book").glob("product=*"))
     RESULTS.mkdir(exist_ok=True)
 
-    summaries, fics, metrics, ctrades, cgrids = [], [], [], [], []
+    summaries, fics, metrics, ctrades, cgrids, holdouts = [], [], [], [], [], []
     for product in products:
         t = time.time()
         df = F.build_product(product, args.data)
@@ -56,6 +57,7 @@ def main() -> None:
         print(f"[{product}] {df.height:,} rows, {summaries[-1]['segments']} segments, "
               f"{summaries[-1]['covered_hours']} h of data ({time.time() - t:.1f}s)")
         fics.append(E.feature_ics(df, product))
+        holdouts.append(H.daily(df, product))
         m, preds = E.evaluate(df, product)
         if m.height:
             metrics.append(m)
@@ -66,6 +68,7 @@ def main() -> None:
 
     pl.DataFrame(summaries).write_csv(RESULTS / "data_summary.csv")
     pl.concat(fics, how="diagonal").write_csv(RESULTS / "feature_ic.csv")
+    pl.concat(holdouts).write_csv(RESULTS / "fixed_holdout_daily.csv")
     with pl.Config(tbl_rows=100, tbl_cols=20, float_precision=3, tbl_width_chars=200):
         print(pl.DataFrame(summaries))
         print(pl.concat(fics, how="diagonal"))
