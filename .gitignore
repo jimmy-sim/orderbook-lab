@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+data/
+logs/
+*.pid
+.DS_Store
+results/
