@@ -90,7 +90,7 @@ Requires macOS or Linux, Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 To view the research notebook, run `uv run --with jupyterlab --frozen jupyter lab` from this directory and open `notebooks/project_walkthrough.ipynb`. It uses current `results/` tables when available and otherwise uses the dated snapshot in `examples/demo_results/`; it never starts the recorder or places trades.
 
 ```bash
-git clone https://github.com/jimmy-sim/orderbook-lab-portfolio && cd orderbook-lab-portfolio
+git clone https://github.com/jimmy-sim/orderbook-lab && cd orderbook-lab
 uv sync
 
 uv run python recorder.py --products BTC-USD --minutes 2 --flush 30   # 2-minute test recording
