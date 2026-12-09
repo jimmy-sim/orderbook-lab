@@ -12,31 +12,36 @@ Research only. Nothing here places orders or needs an account. It only listens t
 
 ## The short answer (so far)
 
-**In the evaluated sample, the order book predicts the next second or two, but the modeled edge does not cover taker trading costs.**
+**In the evaluated sample, order-book features predict short-horizon mid-price moves, but the modeled edge does not cover taker trading costs.**
 
-> Preliminary: these committed figures summarize about 98 hours of data per product (BTC-USD and ETH-USD, Nov 24–28 2026). They are a historical snapshot, not a live dashboard.
+> Preliminary: these committed figures summarize about 348 recorded hours per product (BTC-USD and ETH-USD, Nov 24–Dec 8, 2026 UTC). They are a dated snapshot, not a live dashboard.
 
 How well the models predict, measured only on data they never trained on:
 
 | | 1 s ahead | 5 s ahead | 30 s ahead | 60 s ahead |
 |---|---|---|---|---|
-| **BTC-USD** rank correlation | **0.35** | 0.24 | 0.10 | 0.08 |
-| BTC-USD right direction* | 71% | 62% | 54% | 53% |
-| **ETH-USD** rank correlation | 0.12 | 0.08 | 0.03 | 0.03 |
+| **BTC-USD** rank correlation | **0.28** | 0.18 | 0.08 | 0.06 |
+| BTC-USD right direction* | 67% | 60% | 54% | 53% |
+| **ETH-USD** rank correlation | 0.10 | 0.07 | 0.04 | 0.03 |
 
 \*Counting only the times the price actually moved. 50% is a coin flip.
 
 ![Average price move one second later, by order book imbalance for BTC-USD and ETH-USD](docs/signal.svg)
 
-![Out-of-sample rank correlation by horizon: BTC falls from 0.35 at 1 second to 0.08 at 60 seconds; ETH from 0.12 to 0.03](docs/decay.svg)
+![Out-of-sample rank correlation by horizon: BTC falls from 0.28 at 1 second to 0.06 at 60 seconds; ETH from 0.10 to 0.03](docs/decay.svg)
 
-- **Fast decay:** the BTC signal falls from 0.35 rank correlation at 1 second to 0.08 at 60 seconds.
-- **One feature does most of the work:** a one-feature model using imbalance at the best price reaches 0.33 out-of-sample rank correlation at 1 second, against 0.35 for the all-feature model. Gradient-boosted trees offer little improvement at that horizon.
-- **The fees swamp the edge:** among the cost grid's settings with at least 30 trades, the best BTC gross edge is about 4.5 basis points (0.045%) per trade before costs. A round trip at a typical retail taker fee costs about 120 bps. Even the top-volume fee tier (10 bps round trip) loses money. Positive maker cases are optimistic because they assume every passive order fills.
+- **Fast decay:** BTC rank correlation falls from 0.28 at one second to 0.06 at 60 seconds.
+- **A simple baseline remains strong:** top-of-book imbalance alone reaches 0.26 rank correlation at one second, versus 0.28 for the all-feature logistic model. Gradient-boosted trees do not improve on it at this horizon.
+- **The longer sample weakens the headline result:** the earlier 98-hour snapshot showed 0.35 one-second BTC rank correlation and a selected gross edge of 4.46 basis points; the 348-hour snapshot shows 0.28 and 1.27 basis points, respectively. The change highlights variation across market periods.
+- **Trading costs still dominate:** among settings with at least 30 simulated trades, the highest BTC gross result is 1.27 basis points per trade at five seconds. After the modeled spread and even the high-volume taker fee, it is −9.66 basis points; the typical retail scenario is −119.66 basis points. Selecting the highest gross setting after seeing the grid is optimistic. Passive-order estimates also assume fills that are not guaranteed.
 
-![Best BTC gross edge per trade with at least 30 trades, 4.5 bps, next to round-trip taker fees from 10 bps (high-volume tier) to 240 bps (highest retail tier)](docs/edge_vs_fees.svg)
+![Best BTC gross edge per trade with at least 30 trades, 1.27 bps, next to round-trip taker fees from 10 bps (high-volume tier) to 240 bps (highest retail tier)](docs/edge_vs_fees.svg)
 
-The takeaway: these predictive signals do not cover taker fees, even at the highest-volume tier modeled here. Turning them into a viable strategy would require much lower costs or a realistic way to capture maker fills.
+The takeaway: the predictive relationship persists in the longer sample, but it is weaker and does not cover the modeled taker costs. This is a research result, not a live trading strategy.
+
+### Predeclared future-data check
+
+A separate rule fixed before the December 1 cutoff uses only top-of-book imbalance to predict the one-second move. Its daily rank correlation stayed positive in both products over the eight UTC days through December 8, but varied substantially: **0.17–0.38 for BTC** and **0.08–0.11 for ETH**. December 1 starts at the cutoff, and December 4 has fewer observations because of recording gaps. Nearby 100 ms observations are correlated, so their counts are not independent trials. The daily measurements are included in [`fixed_holdout_daily.csv`](examples/demo_results/fixed_holdout_daily.csv).
 
 ---
 
@@ -94,7 +99,7 @@ git clone https://github.com/jimmy-sim/orderbook-lab && cd orderbook-lab
 uv sync
 
 uv run python recorder.py --products BTC-USD --minutes 2 --flush 30   # 2-minute test recording
-uv run pytest -q                                                      # 10 tests
+uv run pytest -q                                                      # 12 tests
 
 ./recorder.sh start      # record in the background
 ./recorder.sh status     # show recorder state, disk use, and gap count
@@ -112,7 +117,7 @@ Data goes to `data/` and results to `results/`. Neither is committed. The record
 
 ## Limitations and what's next
 
-- **More data.** About four days still covers only a few market conditions. Weeks of data will show whether the signal is stable across days, weekends and volatile periods.
+- **More market regimes.** Roughly two weeks of data cover weekdays and weekends but still only a limited set of volatility and liquidity conditions.
 - **A realistic maker simulation.** The cost model's maker case assumes passive orders always fill. The real question for a market maker is where an order sits in the queue and whether it fills just before the price moves against it. Modeling that is the natural next step.
 - **One exchange, two products.** Other venues and less liquid coins may behave differently.
 

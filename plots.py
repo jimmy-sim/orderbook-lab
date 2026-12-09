@@ -52,7 +52,9 @@ def window() -> tuple[dict[str, int], str]:
 def save(fig, stem: str) -> None:
     """Write docs/<stem>.svg (shown in the README) and a .png copy."""
     fig.tight_layout()
-    fig.savefig(DOCS / f"{stem}.svg", facecolor="white")
+    svg = DOCS / f"{stem}.svg"
+    fig.savefig(svg, facecolor="white")
+    svg.write_text("\n".join(line.rstrip() for line in svg.read_text().splitlines()) + "\n")
     fig.savefig(DOCS / f"{stem}.png", dpi=150, facecolor="white")
     plt.close(fig)
 
@@ -105,7 +107,7 @@ def decay(note: str) -> None:
 def edge_vs_fees(note: str) -> None:
     grid = pl.read_csv(RESULTS / "cost_fee_grid.csv").filter(pl.col("product") == "BTC-USD")
     best = grid.sort("gross_bps", descending=True).row(0, named=True)
-    labels = [f"BTC gross edge\n({best['horizon'].removeprefix('fwd_')}, top {best['top_q']:.0%} of signals)"]
+    labels = [f"BTC gross edge\n({best['horizon'].removeprefix('fwd_')}, top {best['top_q']:.1%} of signals)"]
     values = [best["gross_bps"]]
     colors = [COLORS["BTC-USD"]]
     for name, _maker, taker in sorted(C.FEE_TIERS, key=lambda t: t[2]):
