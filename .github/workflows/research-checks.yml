@@ -1,0 +1,24 @@
+name: Research checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -q
+      - name: Execute research notebook with bundled results
+        run: uv run --with jupyterlab --frozen jupyter nbconvert --to notebook --execute notebooks/project_walkthrough.ipynb --output project_walkthrough-checked.ipynb --output-dir /tmp

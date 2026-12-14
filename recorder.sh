@@ -4,7 +4,7 @@
 #   ./recorder.sh start       start now (until stopped, logout or reboot)
 #   ./recorder.sh stop        stop cleanly (buffered rows are written first)
 #   ./recorder.sh status      running?, disk used, gaps, last log lines
-#   ./recorder.sh install     always-on mode: start at login, restart after a crash
+#   ./recorder.sh install     login job: start at login, restart after a crash
 #   ./recorder.sh uninstall   turn always-on mode off
 #
 # `caffeinate -i` keeps the Mac from idle-sleeping while the recorder runs.

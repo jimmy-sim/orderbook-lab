@@ -43,13 +43,15 @@ The takeaway: the predictive relationship persists in the longer sample, but it 
 
 A separate rule fixed before the December 1 cutoff uses only top-of-book imbalance to predict the one-second move. Its daily rank correlation stayed positive in both products over the eight UTC days through December 8, but varied substantially: **0.17–0.38 for BTC** and **0.08–0.11 for ETH**. December 1 starts at the cutoff, and December 4 has fewer observations because of recording gaps. Nearby 100 ms observations are correlated, so their counts are not independent trials. The daily measurements are included in [`fixed_holdout_daily.csv`](examples/demo_results/fixed_holdout_daily.csv).
 
+![Daily rank correlation for the predeclared imbalance rule: positive but variable for BTC-USD and ETH-USD from December 1 through December 8](docs/holdout_daily.svg)
+
 ---
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Coinbase public<br/>WebSocket feed] --> B[recorder.py<br/>always-on, 24/7]
+    A[Coinbase public<br/>WebSocket feed] --> B[recorder.py<br/>while Mac is on and logged in]
     B --> C[(Parquet files<br/>hourly folders)]
     B --> G[(gaps.jsonl<br/>every outage logged)]
     C --> D[features.py<br/>features + labels]
@@ -62,7 +64,7 @@ flowchart LR
 | File | What it does |
 |---|---|
 | [`recorder.py`](recorder.py) | Keeps a live copy of the BTC and ETH order books. Saves the top 10 price levels every 100 ms and every trade. Reconnects automatically and logs every gap. |
-| [`recorder.sh`](recorder.sh) | Start, stop and status commands. `install` registers it with macOS so it runs 24/7 and restarts after a crash. |
+| [`recorder.sh`](recorder.sh) | Start, stop and status commands. `install` registers a macOS login job that restarts after a crash. |
 | [`features.py`](features.py) | Turns raw snapshots into predictors (spread, order book imbalance, microprice, trade flow, recent returns, volatility) and into labels (future price moves at 1/5/30/60 s). |
 | [`evaluate.py`](evaluate.py) | Trains four models (from a one-feature baseline to gradient-boosted trees) and scores them on future data only. |
 | [`costs.py`](costs.py) | Simulates a simple one-position-at-a-time strategy on the predictions and computes profit after spread and fees across six fee tiers. |
@@ -73,6 +75,8 @@ flowchart LR
 | [`automation.sh`](automation.sh) | On macOS, installs a daily launchd job that runs the evaluation and redraws the figures. |
 | [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Research notebook documenting the order book, leakage controls, model results, and trading costs. |
 | [`tests/`](tests) | Checks the subtle parts on hand-built data (see below). |
+
+GitHub Actions runs the tests and executes the notebook with its bundled results on each push to `main` and on pull requests. This checks that the public demonstration works without local raw data.
 
 ---
 
@@ -107,9 +111,9 @@ uv run python run_all.py # rebuild every result into results/
 uv run python plots.py   # redraw the charts in docs/
 ```
 
-For 24/7 recording on an always-on machine such as a Mac Mini, run `./recorder.sh install`. It starts at login and restarts after a crash. Keep the repo outside Desktop and Documents, because macOS blocks background access there. In System Settings, also turn on *Prevent automatic sleeping when the display is off* and *Start up automatically after a power failure*.
+For unattended recording on an always-on machine such as a Mac Mini, run `./recorder.sh install`. It starts at login and restarts after a crash while that user session is active. Locking the screen is fine; sleep, shutdown, and logout stop collection, and a reboot requires a new login. Keep the repo outside Desktop and Documents, because macOS blocks background access there. In System Settings, turn on *Prevent automatic sleeping when the display is off* and *Start up automatically after a power failure*; the latter powers on the Mac but does not log in to start the job.
 
-To refresh results and charts automatically on that Mac, run `./automation.sh install` once. It starts an evaluation immediately and then runs daily at 4:00 AM local time. Each run also writes a descriptive day-by-day signal report to `results/daily_stability.csv`. A separate fixed-rule report in `results/fixed_holdout_daily.csv` measures top-of-book imbalance against one-second future returns only after Dec 1, 2026 at 12:00 UTC; its rule and cutoff should stay unchanged during the holdout period. The recorder keeps running during evaluation; it writes complete Parquet files atomically. Check `./automation.sh status` for the last run and `logs/automation.log` for details. Run `./automation.sh uninstall` to remove only the daily job. Charts in `docs/` change after each run; review them before committing. The written interpretation in this README still needs human review when the findings change.
+To refresh results and charts automatically on that Mac, run `./automation.sh install` once. It starts an evaluation immediately and then runs daily at 4:00 AM local time while the Mac is on and the user is logged in. A new login also starts a run; days missed while the Mac was off are not replayed. Each run also writes a descriptive day-by-day signal report to `results/daily_stability.csv`. A separate fixed-rule report in `results/fixed_holdout_daily.csv` measures top-of-book imbalance against one-second future returns only after Dec 1, 2026 at 12:00 UTC; its rule and cutoff should stay unchanged during the holdout period. The recorder keeps running during evaluation; it writes complete Parquet files atomically. Check `./automation.sh status` for the last run and `logs/automation.log` for details. Run `./automation.sh uninstall` to remove only the daily job. Charts in `docs/` change after each run; review them before committing. The written interpretation in this README still needs human review when the findings change.
 
 Data goes to `data/` and results to `results/`. Neither is committed. The recorder adds about 200 MB a day for two products.
 

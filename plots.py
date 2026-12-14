@@ -8,10 +8,12 @@ Charts
 signal           average mid move 1s later, by top-of-book imbalance (the signal itself)
 decay            out-of-sample rank correlation vs. horizon (how fast the signal fades)
 edge_vs_fees     best gross edge per trade vs. round-trip taker fees (why it isn't tradeable)
+holdout_daily    daily rank correlation of the predeclared imbalance rule
 
-All three describe the same data: the signal chart is cut to the time window that
-run_all.py evaluated, so rerunning plots.py while the recorder keeps writing
-doesn't mix in newer data.
+The first three describe the same evaluation window: the signal chart is cut to
+the time window that run_all.py evaluated, so rerunning plots.py while the
+recorder keeps writing doesn't mix in newer data. The holdout chart covers only
+days after the predeclared cutoff.
 """
 
 from __future__ import annotations
@@ -131,6 +133,24 @@ def edge_vs_fees(note: str) -> None:
     save(fig, "edge_vs_fees")
 
 
+def holdout_daily() -> None:
+    """Plot the fixed-rule rank correlation by UTC day, without fitting a model."""
+    daily = pl.read_csv(RESULTS / "fixed_holdout_daily.csv", try_parse_dates=True)
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    for product, color in COLORS.items():
+        rows = daily.filter(pl.col("product") == product).sort("utc_day")
+        ax.plot(rows["utc_day"].to_list(), rows["rank_ic"].to_list(),
+                color=color, label=product, **LINE)
+    ax.axhline(0, color="black", linewidth=1)
+    ax.set_title("Predeclared imbalance rule: daily rank IC after December 1 cutoff")
+    ax.set_xlabel("UTC day")
+    ax.set_ylabel("Spearman rank IC")
+    ax.tick_params(axis="x", rotation=30)
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="upper right")
+    save(fig, "holdout_daily")
+
+
 def main() -> None:
     plt.style.use("default")
     DOCS.mkdir(exist_ok=True)
@@ -138,6 +158,7 @@ def main() -> None:
     decay(note)
     edge_vs_fees(note)
     signal(ends, note)
+    holdout_daily()
     print(f"wrote {', '.join(sorted(p.name for p in DOCS.glob('*.svg')))} (+ .png) to {DOCS}")
 
 

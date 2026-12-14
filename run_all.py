@@ -10,6 +10,7 @@ Writes to results/:
   predictions_<product>.parquet   out-of-sample predictions (input to the cost analysis)
   cost_trades.csv      toy strategy: trades, gross edge, spread, break-even fees, net P&L
   cost_fee_grid.csv    net P&L per trade under each fee tier, best setting per horizon
+  fixed_holdout_daily.csv   daily scores for the predeclared imbalance rule
 """
 
 from __future__ import annotations
