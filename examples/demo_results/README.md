@@ -1,9 +1,9 @@
 # Notebook results snapshot
 
 These seven CSVs came from the Mac Mini's evaluation of BTC-USD and ETH-USD
-through December 8, 2026 at 23:45 UTC (about 348 recorded hours per product).
-They are a small, fixed demonstration snapshot, not a live result feed. Raw
-market data and prediction Parquet files are not included.
+through December 14, 2026 at approximately 12:00 UTC (444 recorded hours per product).
+The snapshot includes aggregate statistics only. The raw market data and
+prediction Parquet files remain on the recorder.
 
 | File | Contents |
 |---|---|

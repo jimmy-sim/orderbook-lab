@@ -22,7 +22,9 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")
+if __name__ == "__main__":
+    matplotlib.use("Agg")
+import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
@@ -133,22 +135,37 @@ def edge_vs_fees(note: str) -> None:
     save(fig, "edge_vs_fees")
 
 
-def holdout_daily() -> None:
-    """Plot the fixed-rule rank correlation by UTC day, without fitting a model."""
-    daily = pl.read_csv(RESULTS / "fixed_holdout_daily.csv", try_parse_dates=True)
-    fig, ax = plt.subplots(figsize=(9, 4.8))
+def holdout_figure(daily: pl.DataFrame):
+    """Show how much valid one-second data underlies each day's correlation."""
+    fig, (ax, coverage) = plt.subplots(2, 1, figsize=(9, 5.4), sharex=True,
+                                       height_ratios=[3, 1])
     for product, color in COLORS.items():
         rows = daily.filter(pl.col("product") == product).sort("utc_day")
-        ax.plot(rows["utc_day"].to_list(), rows["rank_ic"].to_list(),
-                color=color, label=product, **LINE)
+        if rows.is_empty():
+            continue
+        days = rows["utc_day"].to_list()
+        ax.plot(days, rows["rank_ic"].to_list(), color=color, label=product, **LINE)
+        hours = rows["samples"] * F.STEP_MS / 3_600_000
+        offset = -0.18 if product == "BTC-USD" else 0.18
+        coverage.bar(mdates.date2num(days) + offset, hours, width=0.36, color=color)
     ax.axhline(0, color="black", linewidth=1)
-    ax.set_title("Predeclared imbalance rule: daily rank IC after December 1 cutoff")
-    ax.set_xlabel("UTC day")
+    ax.set_title("One-second imbalance signal by day", loc="left", pad=12)
     ax.set_ylabel("Spearman rank IC")
-    ax.tick_params(axis="x", rotation=30)
+    ax.legend(loc="lower left", bbox_to_anchor=(0.64, 1), ncol=2, frameon=False,
+              fontsize=9, columnspacing=1)
+    coverage.set(ylim=(0, 25), yticks=[0, 12, 24], ylabel="Valid hours", xlabel="UTC day")
+    if not daily.is_empty():
+        days = daily["utc_day"].unique().sort().to_list()
+        if (days[-1] - days[0]).days < 15:
+            coverage.set_xticks(days, [d.strftime("%b %d") for d in days], rotation=35, ha="right")
+        else:
+            locator = mdates.AutoDateLocator(minticks=4, maxticks=10)
+            coverage.xaxis.set_major_locator(locator)
+            coverage.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    coverage.set_axisbelow(True)
+    coverage.grid(axis="y", alpha=0.3)
     ax.grid(True, alpha=0.3)
-    ax.legend(loc="upper right")
-    save(fig, "holdout_daily")
+    return fig
 
 
 def main() -> None:
@@ -158,7 +175,8 @@ def main() -> None:
     decay(note)
     edge_vs_fees(note)
     signal(ends, note)
-    holdout_daily()
+    daily = pl.read_csv(RESULTS / "fixed_holdout_daily.csv", try_parse_dates=True)
+    save(holdout_figure(daily), "holdout_daily")
     print(f"wrote {', '.join(sorted(p.name for p in DOCS.glob('*.svg')))} (+ .png) to {DOCS}")
 
 
