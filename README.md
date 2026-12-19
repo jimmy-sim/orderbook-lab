@@ -62,6 +62,35 @@ The spread changed which strategy ranked first. Across [all 128 settings](exampl
 
 ---
 
+## Phase 2 — When is the imbalance signal strongest?
+
+[`regimes.py`](regimes.py) compares the same one-second imbalance rule across three market conditions. The analysis uses the December 1, 2026 12:00 UTC cutoff and studies BTC and ETH separately.
+
+| Dimension | Measurement at prediction time | Groups |
+|---|---|---|
+| Volatility | Standard deviation of 100 ms mid-price log returns in basis points over the preceding 30 seconds | Quiet, medium, volatile |
+| Displayed depth | Sum of sizes at the best bid and ask in BTC or ETH, a proxy for liquidity | Thin, medium, deep |
+| Time of day | UTC hour of the snapshot | 00–06, 06–12, 12–18, 18–24 |
+
+For each market, I use observations strictly before the cutoff to estimate the 33⅓ and 66⅔ percentiles of volatility and depth. Values equal to a boundary go into the lower group. The analysis scores later snapshots only. Each observation needs 30 seconds of history and one second of future data on an uninterrupted 100 ms grid. Even one missed tick or a logged resync invalidates a window. This stricter filter can reduce coverage relative to Phase 1.
+
+With local book recordings spanning the cutoff, run the analysis independently of the recorder and model training.
+
+```bash
+uv run --frozen python regimes.py
+```
+
+The script writes three aggregate tables and a figure under `results/` and packages those four files in `results/regimes.zip`.
+
+- `regime_thresholds.csv` records the calibration sample sizes and boundaries.
+- `regime_daily.csv` reports sample counts, rank IC, direction accuracy on nonzero signals and moves, and the share of flat returns. Each snapshot enters one group per dimension.
+- `regime_summary.csv` gives each observed UTC date equal weight in the medians. Constant signals or returns leave rank IC undefined. The summary excludes undefined values and reports the number of dates with a valid score.
+- `regimes.png` plots the daily rank ICs and their medians. A higher median indicates a stronger typical association between imbalance and the next one-second return.
+
+These comparisons are exploratory. I chose the groups after reviewing Phase 1. The groups can cover different dates, volatility and depth can move together, and nearby returns overlap. The analysis measures association. A profitability test would also need execution costs within each group.
+
+---
+
 ## How it works
 
 ```mermaid
@@ -118,7 +147,7 @@ git clone https://github.com/jimmy-sim/orderbook-lab && cd orderbook-lab
 uv sync
 
 uv run python recorder.py --products BTC-USD --minutes 2 --flush 30   # 2-minute test recording
-uv run pytest -q                                                      # 12 tests
+uv run pytest -q
 
 ./recorder.sh start      # record in the background
 ./recorder.sh status     # show recorder state, disk use, and gap count
@@ -136,7 +165,7 @@ Data goes to `data/` and results to `results/`. Neither is committed. The record
 
 ## Limitations and what's next
 
-- **More market regimes.** The sample spans 25 calendar dates. The next test is whether one-second imbalance predicts returns equally well in quiet and volatile markets and across different levels of liquidity.
+- **More market regimes.** The sample spans 25 calendar dates. An independent recording period would help check whether differences between regimes persist.
 - **A realistic maker simulation.** The cost model's maker case assumes passive orders always fill. The real question for a market maker is where an order sits in the queue and whether it fills just before the price moves against it. Modeling that is the natural next step.
 - **One exchange, two products.** Other venues and less liquid coins may behave differently.
 
