@@ -10,28 +10,28 @@ Research only. Nothing here places orders or needs an account. It only listens t
 
 ---
 
-## Results through December 14, 2026
+## Results through December 18, 2026
 
-**The order book helped predict the next one-second price move, especially for BTC. None of the 126 tested settings covered the spread and the lowest positive taker fee tested.**
+**Order book imbalance helped predict one-second price moves, especially for BTC. None of the 128 simulated strategies covered the spread and the lowest positive taker fee tested.**
 
-The [recording summary](examples/demo_results/data_summary.csv) covers November 24 to about noon UTC on December 14. Each market has about **444 recorded hours** out of 491 elapsed hours. The two books contributed 32.0 million snapshots in total. Recording gaps break the time series, and the analysis excludes returns that cross them.
+The [recording summary](examples/demo_results/data_summary.csv) covers November 24 through December 18 at 23:00 UTC. Each market has about **548 recorded hours** out of 598 elapsed hours (91.7% coverage). The two books contributed 39.5 million snapshots and 48.8 million trades. Recording gaps break the time series, and the analysis excludes returns that cross them.
 
 ### How far ahead does the signal reach?
 
-The logistic model trained on earlier time blocks and predicted later ones. Rank IC measures whether higher prediction scores correspond to higher future mid-price returns. The hit rate counts correct directions when both the prediction and price change were nonzero. At one second, 40.3% of BTC observations had no move.
+The logistic model trained on earlier time blocks and predicted later ones. Rank IC measures whether higher prediction scores correspond to higher future mid-price returns. The hit rate counts correct directions when both the prediction and price change were nonzero. At one second, 37.1% of BTC observations had no move.
 
 | Out-of-sample metric | 1 s | 5 s | 30 s | 60 s |
 |---|---:|---:|---:|---:|
-| BTC-USD rank IC | **0.295** | 0.194 | 0.086 | 0.062 |
-| BTC-USD hit rate | 67.6% | 60.7% | 54.0% | 52.8% |
-| ETH-USD rank IC | **0.104** | 0.068 | 0.039 | 0.031 |
-| ETH-USD hit rate | 54.0% | 52.6% | 51.6% | 51.2% |
+| BTC-USD rank IC | **0.299** | 0.186 | 0.083 | 0.060 |
+| BTC-USD hit rate | 67.5% | 59.9% | 53.8% | 52.7% |
+| ETH-USD rank IC | **0.107** | 0.069 | 0.035 | 0.027 |
+| ETH-USD hit rate | 54.1% | 52.6% | 51.4% | 51.1% |
 
 ![Mean one-second return rises with displayed bid size relative to ask size for both markets](docs/signal.svg)
 
-A linear model using only imbalance at the best bid and ask reached **0.281** one-second BTC rank IC. The full logistic model reached **0.295** and gradient-boosted trees reached **0.294**. All use the same test observations at that horizon.
+A linear model using only imbalance at the best bid and ask reached **0.288** one-second BTC rank IC. The full logistic model reached **0.299** and gradient-boosted trees reached **0.301**. All use the same test observations at that horizon.
 
-![BTC rank IC falls from 0.295 at one second to 0.062 at one minute. ETH falls from 0.104 to 0.031.](docs/decay.svg)
+![BTC rank IC falls from 0.299 at one second to 0.060 at one minute. ETH falls from 0.107 to 0.027.](docs/decay.svg)
 
 ### How the estimates changed
 
@@ -39,25 +39,26 @@ A linear model using only imbalance at the best bid and ask reached **0.281** on
 |---|---:|---:|---:|---:|
 | [Nov 28](https://github.com/jimmy-sim/orderbook-lab/tree/06e3df04aa8975605c82d07070f9beef67691f1e/examples/demo_results) | 98 | 0.349 | 0.117 | 4.46 bps |
 | [Dec 8](https://github.com/jimmy-sim/orderbook-lab/tree/75545fe4655867c54ac6800c4a0c8092bda977e5/examples/demo_results) | 348 | 0.281 | 0.098 | 1.27 bps |
-| [Dec 14](examples/demo_results) | 444 | 0.295 | 0.104 | 1.20 bps |
+| [Dec 14](https://github.com/jimmy-sim/orderbook-lab/tree/c86db65917534fd4158a43cdfabe7f303b413468/examples/demo_results) | 444 | 0.295 | 0.104 | 1.20 bps |
+| [Dec 18](examples/demo_results) | 548 | 0.299 | 0.107 | 1.14 bps |
 
-The snapshots overlap. Each evaluation recomputes its training and test blocks and selects its highest gross return from the settings with at least 30 trades. The first snapshot selected a 60-second tree model. Both December snapshots selected a five-second linear model. These comparisons describe sensitivity to the sample and model selection.
+The snapshots overlap. Each evaluation recomputes its training and test blocks and selects the highest gross return among settings with at least 30 trades. The November snapshot selected a 60-second tree model. All three December snapshots selected a five-second linear model. The extra 104 hours since December 14 changed one-second rank IC by less than 0.005 for each market.
 
 ### Did a fixed rule hold up on later data?
 
-The [predeclared rule](fixed_holdout.py) uses top-of-book imbalance alone. It requires no fitting and was fixed before December 1 at 12:00 UTC. Its one-second rank IC was positive on **all 14 observed UTC dates** for both BTC (0.166–0.387) and ETH (0.078–0.138). The [daily scores](examples/demo_results/fixed_holdout_daily.csv) show substantial variation, especially for BTC.
+The [predeclared rule](fixed_holdout.py) uses only imbalance at the best bid and ask. It requires no fitting and was fixed before December 1 at 12:00 UTC. Its one-second rank IC was positive on **all 18 observed UTC dates** for both BTC (0.166–0.387) and ETH (0.078–0.138). On the [four newest dates](examples/demo_results/fixed_holdout_daily.csv), December 15–18, BTC scores ranged from 0.317 to 0.341 and ETH scores from 0.105 to 0.122.
 
-![Daily rank IC and valid hours for BTC and ETH from December 1 to 14. December 9 and 11 each have less than nine hours of observations.](docs/holdout_daily.svg)
+![Daily rank IC and valid hours for BTC and ETH from December 1 to 18. December 9 and 11 each have less than nine hours of observations.](docs/holdout_daily.svg)
 
 The lower panel counts valid 100 ms observations in hours. The first and last dates are partial, and December 9 and 11 each have fewer than nine hours. Nearby returns overlap, so the sample counts overstate the number of independent observations.
 
 ### Could a trade cover costs?
 
-The highest gross BTC return came from 7,787 simulated five-second trades using the top 0.1% signal threshold. The average **1.20 basis points** of gross return fell to **0.36** after the spread. Paying 5 basis points per side brought the result to **−9.64 bps** per trade. The typical retail scenario returned **−119.64 bps**.
+The highest gross BTC return came from 10,578 simulated five-second trades using the top 0.1% signal threshold. The average **1.14 basis points** of gross return fell to **0.48** after the spread. Paying 5 basis points per side brought the result to **−9.52 bps** per trade. The typical retail scenario returned **−119.52 bps**.
 
-![Highest BTC gross return of 1.2 basis points alongside round-trip taker fees ranging from 10 to 240 basis points](docs/edge_vs_fees.svg)
+![Highest BTC gross return of 1.14 basis points alongside round-trip taker fees ranging from 10 to 240 basis points](docs/edge_vs_fees.svg)
 
-Selecting by gross return can favor expensive trades. Across [all 126 eligible settings](examples/demo_results/cost_trades.csv), the best result **after the spread** came from a different BTC strategy, a 30-second linear model. It earned 0.79 bps before fees. That puts the break-even fee at about 0.396 bps per side. Even this hindsight selection lost **9.21 bps** per trade at the lowest positive fee. The zero-fee scenario is a benchmark. Passive-order estimates assume every order fills.
+The spread changed which strategy ranked first. Across [all 128 settings](examples/demo_results/cost_trades.csv), a 30-second BTC linear model retained the most **after the spread**, about 0.675 bps per trade. That leaves room for a fee of only 0.337 bps per side. Even with hindsight, the best setting lost **9.33 bps** per trade at the lowest positive fee. The zero-fee scenario is a benchmark. Passive-order estimates assume every order fills.
 
 ---
 
@@ -135,7 +136,7 @@ Data goes to `data/` and results to `results/`. Neither is committed. The record
 
 ## Limitations and what's next
 
-- **More market regimes.** Nearly three weeks of observations cover weekdays and weekends but still only a limited set of volatility and liquidity conditions.
+- **More market regimes.** The sample spans 25 calendar dates. The next test is whether one-second imbalance predicts returns equally well in quiet and volatile markets and across different levels of liquidity.
 - **A realistic maker simulation.** The cost model's maker case assumes passive orders always fill. The real question for a market maker is where an order sits in the queue and whether it fills just before the price moves against it. Modeling that is the natural next step.
 - **One exchange, two products.** Other venues and less liquid coins may behave differently.
 

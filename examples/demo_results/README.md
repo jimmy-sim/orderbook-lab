@@ -1,9 +1,9 @@
 # Notebook results snapshot
 
-These seven CSVs came from the Mac Mini's evaluation of BTC-USD and ETH-USD
-through December 14, 2026 at approximately 12:00 UTC (444 recorded hours per product).
-The snapshot includes aggregate statistics only. The raw market data and
-prediction Parquet files remain on the recorder.
+These seven CSVs summarize the evaluation run on a MacBook Air using BTC-USD
+and ETH-USD data recorded on a Mac Mini through December 18, 2026 at 23:00 UTC
+(about 548 recorded hours per market). The snapshot contains aggregate
+statistics only. Raw market data and individual predictions stay local.
 
 | File | Contents |
 |---|---|
@@ -15,6 +15,6 @@ prediction Parquet files remain on the recorder.
 | `daily_stability.csv` | Daily scores from later-block model predictions |
 | `fixed_holdout_daily.csv` | Daily scores for the predeclared imbalance rule |
 
-`notebooks/project_walkthrough.ipynb` uses the Mac Mini's current `results/`
+`notebooks/project_walkthrough.ipynb` uses local `results/`
 files when they exist and falls back to this snapshot elsewhere. The notebook
 labels the source it selected.
