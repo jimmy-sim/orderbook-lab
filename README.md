@@ -1,18 +1,20 @@
 # orderbook-lab
 
-**Can the live Coinbase order book predict where Bitcoin's price moves in the next few seconds, and does that prediction survive trading costs?**
+**Can Coinbase order book imbalance predict the next price move, and can a trader earn enough to cover execution costs?**
 
-This repo is my end-to-end answer. It covers an always-on recorder for Coinbase's live market data, a feature and labeling pipeline that won't let the future leak into the past, time-ordered model evaluation, and a cost model that checks whether any edge survives the spread and exchange fees.
+I recorded BTC-USD and ETH-USD every 100 ms and tested forecasts on later data. During periods of high volatility, Bitcoin's one-second signal was stronger in deep books than in thin ones on **all 18 observed dates**. Even the best one-second filter in the simulation retained only **0.368 basis points** per trade after the spread, enough to cover **3.7%** of the lowest positive round-trip fee I tested.
 
-Research only. Nothing here places orders or needs an account. It only listens to Coinbase's free public feed.
+[Research notebook](notebooks/project_walkthrough.ipynb) · [Aggregate results](examples/demo_results) · [Reproduction instructions](#reproduce-the-analysis)
+
+Research only. The recorder uses Coinbase's public feed. No account is required and the code never places orders.
 
 *Built by [Jimmy Sim](https://github.com/Jimmy-Sim), UC Berkeley (Applied Math & CS).*
 
 ---
 
-## Results through December 18, 2026
+## Phase 1 — Forecasts through December 18, 2026
 
-**Order book imbalance helped predict one-second price moves, especially for BTC. None of the 128 simulated strategies covered the spread and the lowest positive taker fee tested.**
+I compared four models at four horizons and tested 128 combinations of market, model, horizon and trading threshold. None covered the spread and the lowest positive taker fee tested. One basis point (bp) is 0.01%.
 
 The [recording summary](examples/demo_results/data_summary.csv) covers November 24 through December 18 at 23:00 UTC. Each market has about **548 recorded hours** out of 598 elapsed hours (91.7% coverage). The two books contributed 39.5 million snapshots and 48.8 million trades. Recording gaps break the time series, and the analysis excludes returns that cross them.
 
@@ -64,67 +66,63 @@ The spread changed which strategy ranked first. Across [all 128 settings](exampl
 
 ## Phase 2 — When is the imbalance signal strongest?
 
-[`regimes.py`](regimes.py) compares the same one-second imbalance rule across three market conditions. The analysis uses the December 1, 2026 12:00 UTC cutoff and studies BTC and ETH separately.
+I kept the [fixed one-second rule](fixed_holdout.py) and compared it across market conditions from December 1 at 12:00 UTC through December 18. I measured depth as the combined size at the best bid and ask, and volatility as the standard deviation of 100 ms mid-price log returns over the previous 30 seconds.
 
-| Dimension | Measurement at prediction time | Groups |
-|---|---|---|
-| Volatility | Standard deviation of 100 ms mid-price log returns in basis points over the preceding 30 seconds | Quiet, medium, volatile |
-| Displayed depth | Sum of sizes at the best bid and ask in BTC or ETH, a proxy for liquidity | Thin, medium, deep |
-| Time of day | UTC hour of the snapshot | 00–06, 06–12, 12–18, 18–24 |
+For each market, I set the [group boundaries](examples/demo_results/regime_thresholds.csv) at the ⅓ and ⅔ quantiles of observations before the cutoff. Every scored observation requires 30 seconds of history and one second of future prices without a missed tick or book resync. That left **12,221,773 BTC** and **12,825,054 ETH** observations.
 
-For each market, I use observations strictly before the cutoff to estimate the 33⅓ and 66⅔ percentiles of volatility and depth. Values equal to a boundary go into the lower group. The analysis scores later snapshots only. Each observation needs 30 seconds of history and one second of future data on an uninterrupted 100 ms grid. Even one missed tick or a logged resync invalidates a window. This stricter filter can reduce coverage relative to Phase 1.
+### Depth, volatility and time of day
 
-With local book recordings spanning the cutoff, run the analysis independently of the recorder and model training.
+Each number below is a [median daily rank IC](examples/demo_results/regime_summary.csv). Higher values mean that larger imbalance scores corresponded more closely to larger future returns. Each available UTC date has equal weight.
 
-```bash
-uv run --frozen python regimes.py
-```
+| Market | Thin | Medium depth | Deep | Quiet | Medium volatility | High volatility |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC-USD | 0.264 | 0.334 | **0.412** | 0.376 | **0.385** | 0.314 |
+| ETH-USD | 0.096 | **0.107** | 0.084 | **0.123** | 0.116 | 0.093 |
 
-The script writes three aggregate tables and a figure under `results/` and packages those four files in `results/regimes.zip`.
+BTC's signal strengthened with displayed depth. ETH's peaked at medium depth. Both markets had their lowest median IC during **12:00–18:00 UTC** among the four six-hour windows (BTC 0.290, ETH 0.092). These comparisons group one condition at a time, so differences in volatility could help explain the depth pattern.
 
-- `regime_thresholds.csv` records the calibration sample sizes and boundaries.
-- `regime_daily.csv` reports sample counts, rank IC, direction accuracy on nonzero signals and moves, and the share of flat returns. Each snapshot enters one group per dimension.
-- `regime_summary.csv` gives each observed UTC date equal weight in the medians. Constant signals or returns leave rank IC undefined. The summary excludes undefined values and reports the number of dates with a valid score.
-- `regimes.png` plots the daily rank ICs and their medians. A higher median indicates a stronger typical association between imbalance and the next one-second return.
+### Does depth still matter within each volatility band?
 
-These comparisons are exploratory. I chose the groups after reviewing Phase 1. The groups can cover different dates, volatility and depth can move together, and nearby returns overlap. The analysis measures association.
+I split each date into [nine depth and volatility combinations](examples/demo_results/interaction_cells.csv). Within a band, I subtracted the thin-book IC from the deep-book IC **on the same date**, then took the median of those differences. The counts show how often the gap was positive among dates with both scores.
 
-### Does the relationship between depth and predictability change with volatility?
+| Volatility | BTC median gap | BTC deep higher | ETH median gap | ETH deep higher |
+|---|---:|---:|---:|---:|
+| Quiet | +0.066 | 12/17 | −0.016 | 6/18 |
+| Medium | +0.107 | 17/18 | −0.027 | 6/18 |
+| High | **+0.130** | **18/18** | **−0.020** | **6/18** |
 
-[`interaction.py`](interaction.py) groups individual snapshots by both depth and volatility. It uses the same cutoff, thresholds and continuity checks as `regimes.py`. The separate summaries in `regimes.zip` cannot recover which conditions occurred together, so this step reads the local book recordings directly.
+![Daily deep minus thin rank IC during high volatility. All 18 BTC differences were positive. Six ETH differences were positive.](docs/depth_gap.png)
 
-```bash
-uv run --frozen python interaction.py
-```
+**The BTC depth advantage held up within high volatility.** Requiring at least one hour of observations in each depth group left 16 dates, all positive. The evidence that volatility itself widens the gap is weaker. The high-volatility gap exceeded the quiet gap on 14 of 17 comparable dates, but only **two dates** had an hour of coverage in all four groups. [Paired comparisons and coverage](examples/demo_results/interaction_summary.csv)
 
-For each market and UTC date, the analysis measures rank IC within each of nine possible combinations. Two comparisons answer different questions.
-
-1. **Depth gap.** Within one volatility band, subtract the thin-book IC from the deep-book IC. A positive gap means imbalance had a stronger positive relationship with the next one-second return in deep books.
-2. **Interaction.** Subtract one band's depth gap from another on the same date. For example, a volatile gap of 0.08 and a quiet gap of 0.13 give a volatile-minus-quiet difference of −0.05. In this example, the depth gap was smaller in volatile conditions.
-
-The summary takes the median of the daily differences. A date contributes only when all required correlations are defined. The `_1h` columns repeat the comparison with at least 36,000 valid snapshots per required group, equivalent to one hour of coverage in total. The observations can overlap and the bands still contain variation in volatility. These comparisons are descriptive.
-
-`results/interaction.zip` contains the daily group scores, paired differences, summary, calibration thresholds and a chart. Raw recordings and per-snapshot predictions stay local.
+---
 
 ## Phase 3 — Can trading selectively cover the spread and fees?
 
-[`regime_costs.py`](regime_costs.py) simulates one-second trades using the imbalance rule and the same entry conditions as Phase 2. It reads local book recordings directly and requires no model training.
+I tested the same imbalance signal at each whole UTC second. A positive signal opened a simulated long and a negative signal opened a short. Each position closed one second later, before the next entry. The primary rule took all nonzero signals. The strong-signal rule required absolute imbalance of at least 0.90, equivalent to at least 95% of displayed top-of-book size on one side.
 
-```bash
-uv run --frozen python regime_costs.py
-```
+Across all conditions, the primary rule completed **1,215,005 BTC** and **1,262,265 ETH** simulated trades. The simulation excluded 3,394 BTC and 1,458 ETH signals with unavailable exits. Flat price moves still incurred trading costs.
 
-At each whole UTC second after the cutoff, positive imbalance triggers a simulated long and negative imbalance triggers a short. Zero signals are skipped. The position closes one second later, before any new entry. The fixed schedule prevents overlap and allows each filter to skip trades without changing the timing of other opportunities. The primary rule uses all nonzero signals. A sensitivity check requires absolute imbalance of at least 0.90, meaning one side holds at least 95% of the size displayed at the best bid and ask combined.
+### Forecast strength and trade value
 
-For each completed trade, the simulation takes the signed mid-price log return in basis points, subtracts half the entry spread and half the exit spread, then subtracts the taker fee twice. Flat prices still incur costs. An interruption or invalid exit quote leaves the return unknown. The tables count those signals as missing exits and exclude them from return averages.
+Among the nine combinations, the strongest BTC forecast came from deep books at medium volatility. The largest average after-spread return for **all nonzero signals** came from medium depth at high volatility, narrowly ahead of deep books in that band. Rank IC measures how well a signal orders returns. Trade value also depends on the size of each move and the spread paid to capture it.
 
-`results/regime_costs.zip` contains daily estimates, a summary, all six fee scenarios, the calibration thresholds and a chart. The summary and chart use the lowest positive taker fee tested (5 bps per side). Each rule has its own baseline covering all conditions.
+![BTC median daily rank IC peaks at 0.428 in deep books at medium volatility. Mean return after the spread peaks at 0.249 bps at medium depth in high volatility.](docs/forecast_vs_return.png)
 
-- **Net return** is the mean in bps per completed trade. A positive number indicates a modeled profit. The break-even fee per side is half the mean return after the spread.
-- **Relative performance** compares each group with its baseline. The chart colors show the difference in per-trade averages. The summary also reports the median of daily differences on matched UTC dates. A group can outperform the baseline and still lose money.
-- **Coverage** includes trade counts and dates traded. Each trade can appear in several summaries, such as its UTC window and its depth–volatility cell. Only disjoint groups can be added together.
+### What did the best filters earn?
 
-This exploratory backtest assumes immediate fills at the best quotes, equal notional and the ability to short. It omits latency, slippage beyond the spread, market impact and borrowing costs. The filters were chosen after studying this sample. A separate recording period is needed to test whether any apparent advantage persists.
+**None of 80 overlapping comparisons broke even at any positive fee tested.** Each market and signal rule has 20 rows covering a baseline, three volatility bands, three depth groups, nine combinations and four UTC windows. These rows reuse trades. The [fee grid](examples/demo_results/regime_costs_fees.csv) includes five positive fee scenarios and a zero-fee benchmark.
+
+The table shows the [best observed group](examples/demo_results/regime_costs_summary.csv) per market, selected in hindsight. Both used strong signals. All amounts are mean basis points per completed trade. The lowest positive fee was 5 bps per side.
+
+| Market | Volatility / depth | Trades | Gross | Spread cost | After spread | After both fees |
+|---|---|---:|---:|---:|---:|---:|
+| BTC-USD | High / deep | 133,033 | +0.401 | 0.033 | +0.368 | **−9.632** |
+| ETH-USD | High / medium | 62,985 | +0.278 | 0.660 | −0.382 | **−10.382** |
+
+The BTC filter beat the unfiltered strong-signal baseline on **17 of 18 dates** and lost money on average on every date after fees. Its break-even fee was **0.184 bps per side**. For ETH, even a zero-fee taker lost money on average in every group because the spread exceeded the gross return.
+
+These results are exploratory. I chose the filters after studying the same sample. The simulation assumes immediate fills at the best quotes, equal notional and the ability to short. It omits latency, additional slippage, market impact and borrowing costs. A separate recording period would be needed to test whether the apparent advantages persist.
 
 ---
 
@@ -140,6 +138,13 @@ flowchart LR
     D --> E[evaluate.py<br/>walk-forward models]
     E --> F[costs.py<br/>does it survive fees?]
     F --> R[results/*.csv]
+    C --> H[regimes.py<br/>entry conditions]
+    G --> H
+    H --> I[interaction.py<br/>paired depth gaps]
+    H --> J[regime_costs.py<br/>one-second returns]
+    H --> R
+    I --> R
+    J --> R
 ```
 
 | File | What it does |
@@ -149,13 +154,15 @@ flowchart LR
 | [`features.py`](features.py) | Turns raw snapshots into predictors (spread, order book imbalance, microprice, trade flow, recent returns, volatility) and into labels (future price moves at 1/5/30/60 s). |
 | [`evaluate.py`](evaluate.py) | Trains four models (from a one-feature baseline to gradient-boosted trees) and scores them on future data only. |
 | [`costs.py`](costs.py) | Simulates a simple one-position-at-a-time strategy on the predictions and computes profit after spread and fees across six fee tiers. |
+| [`regimes.py`](regimes.py) | Scores imbalance by volatility, displayed depth and UTC window. |
+| [`interaction.py`](interaction.py) | Compares deep and thin books within the same date and volatility band. |
 | [`regime_costs.py`](regime_costs.py) | Compares one-second imbalance trades across depth, volatility and UTC hours after spread and taker fees. |
-| [`run_all.py`](run_all.py) | One command runs the whole pipeline, from raw data to results; runtime grows with the recording. |
-| [`plots.py`](plots.py) | Redraws the figures in this README from the latest results as clean SVGs. |
+| [`run_all.py`](run_all.py) | Runs the Phase 1 evaluation from raw data. Runtime grows with the recording. |
+| [`plots.py`](plots.py) | Redraws the Phase 1 figures from the latest local evaluation. |
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
 | [`fixed_holdout.py`](fixed_holdout.py) | Tracks a predeclared one-second order-book imbalance rule on data recorded after Dec 1, 2026 at 12:00 UTC. |
 | [`automation.sh`](automation.sh) | On macOS, installs a daily launchd job that runs the evaluation and redraws the figures. |
-| [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Research notebook documenting the order book, leakage controls, model results, and trading costs. |
+| [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Reproduces the three phases from aggregate tables and illustrates leakage controls on a constructed book. |
 | [`tests/`](tests) | Checks the subtle parts on hand-built data (see below). |
 
 GitHub Actions runs the tests and executes the notebook with its bundled results on each push to `main` and on pull requests. This checks that the public demonstration works without local raw data.
@@ -164,13 +171,13 @@ GitHub Actions runs the tests and executes the notebook with its bundled results
 
 ## Validation safeguards
 
-Several failure modes can inflate apparent predictive performance. The project addresses each with a targeted test:
+Several failure modes can inflate apparent predictive performance. The tests cover five common sources of bias.
 
 1. **No looking into the future.** Every feature uses only data available at that moment. *(`test_forward_return_and_no_lookahead_in_features`)*
 2. **No reaching across outages.** If the connection drops for 20 minutes, a "60-second return" spanning the outage is meaningless. The data is split into segments at every gap or resync, and no window or label crosses a segment edge. *(`test_labels_and_windows_do_not_cross_gaps`, `test_resync_breaks_segment_even_without_time_gap`)*
 3. **Test on the future, never on shuffled data.** Models train on earlier data and are tested on later data, with a 120-second embargo so labels that look ahead into the test period can't leak into training. *(`test_walk_forward_is_time_ordered_with_embargo`)*
 4. **Count who actually traded.** Coinbase reports the *maker's* side of each trade. The recorder flips it to the *taker's* side, the one who crossed the spread, which is what trade-flow signals need. *(`test_trade_binning_and_flow_sign`)*
-5. **No peeking when choosing which signals to trade.** The confidence cut-off is set from earlier test periods only, and the first period is never traded. *(`test_threshold_uses_only_earlier_folds`)*
+5. **Phase 1 trading thresholds.** The confidence cut-off is set from earlier test periods only, and the first period is never traded. *(`test_threshold_uses_only_earlier_folds`)*
 
 ---
 
@@ -178,24 +185,39 @@ Several failure modes can inflate apparent predictive performance. The project a
 
 Requires macOS or Linux, Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
-To view the research notebook, run `uv run --with jupyterlab --frozen jupyter lab` from this directory and open `notebooks/project_walkthrough.ipynb`. It uses current `results/` tables when available and otherwise uses the dated snapshot in `examples/demo_results/`; it never starts the recorder or places trades.
+### Run the notebook without raw data
+
+The [executed notebook](notebooks/project_walkthrough.ipynb) includes its figures and tables. A fresh clone reads the [December 18 snapshot](examples/demo_results/README.md) and rebuilds the comparisons from aggregate data. The notebook identifies its data sources and never starts the recorder.
 
 ```bash
 git clone https://github.com/jimmy-sim/orderbook-lab && cd orderbook-lab
-uv sync
-
-uv run python recorder.py --products BTC-USD --minutes 2 --flush 30   # 2-minute test recording
-uv run pytest -q
-
-./recorder.sh start      # record in the background
-./recorder.sh status     # show recorder state, disk use, and gap count
-uv run python run_all.py # rebuild every result into results/
-uv run python plots.py   # redraw the charts in docs/
+uv sync --frozen
+uv run --frozen pytest -q
+uv run --with jupyterlab --frozen jupyter lab notebooks/project_walkthrough.ipynb
 ```
 
-For unattended recording on an always-on machine such as a Mac Mini, run `./recorder.sh install`. It starts at login and restarts after a crash while that user session is active. Locking the screen is fine; sleep, shutdown, and logout stop collection, and a reboot requires a new login. Keep the repo outside Desktop and Documents, because macOS blocks background access there. In System Settings, turn on *Prevent automatic sleeping when the display is off* and *Start up automatically after a power failure*; the latter powers on the Mac but does not log in to start the job.
+### Rebuild from local recordings
 
-To refresh results and charts automatically on that Mac, run `./automation.sh install` once. It starts an evaluation immediately and then runs daily at 4:00 AM local time while the Mac is on and the user is logged in. A new login also starts a run; days missed while the Mac was off are not replayed. Each run also writes a descriptive day-by-day signal report to `results/daily_stability.csv`. A separate fixed-rule report in `results/fixed_holdout_daily.csv` measures top-of-book imbalance against one-second future returns only after Dec 1, 2026 at 12:00 UTC; its rule and cutoff should stay unchanged during the holdout period. The recorder keeps running during evaluation; it writes complete Parquet files atomically. Check `./automation.sh status` for the last run and `logs/automation.log` for details. Run `./automation.sh uninstall` to remove only the daily job. Charts in `docs/` change after each run; review them before committing. The written interpretation in this README still needs human review when the findings change.
+A two-minute feed check is available with `uv run --frozen python recorder.py --products BTC-USD --minutes 2 --flush 30`. The full study requires BTC and ETH recordings. Phases 2 and 3 require data on both sides of the December 1, 2026 12:00 UTC cutoff. A new recording alone cannot reproduce the historical sample.
+
+```bash
+uv run --frozen python run_all.py
+uv run --frozen python stability.py
+uv run --frozen python plots.py
+uv run --frozen python regimes.py
+uv run --frozen python interaction.py
+uv run --frozen python regime_costs.py
+```
+
+The last three commands each read the recorded books directly. They write aggregate CSVs and a chart under `results/` and package them in `regimes.zip`, `interaction.zip` and `regime_costs.zip`, respectively. The notebook generates the two figures shown above for Phases 2 and 3.
+
+### Recorder and Phase 1 automation
+
+On macOS, `./recorder.sh install` starts recording at login and restarts the recorder after a crash. Locking the screen allows collection to continue. Sleep, shutdown and logout interrupt it. Even with automatic restart after a power failure, recording requires a new login. Keep the repository outside Desktop and Documents to avoid macOS background access restrictions. For continuous collection, enable *Prevent automatic sleeping when the display is off* in System Settings.
+
+`./automation.sh install` runs Phase 1 immediately, at login and daily at 4:00 AM local time while the Mac is on and the user is logged in. It skips missed days. The job updates the model results, daily stability and fixed-rule reports, and Phase 1 figures in `docs/`. The recorder can keep running because it publishes completed Parquet files atomically. Phases 2 and 3 run separately.
+
+`./automation.sh status` reports the latest run. Detailed logs are in `logs/automation.log`. Running `./automation.sh uninstall` removes the scheduled analysis and leaves the recorder unchanged.
 
 Data goes to `data/` and results to `results/`. Neither is committed. The recorder adds about 200 MB a day for two products.
 
