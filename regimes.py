@@ -57,13 +57,14 @@ def observations(book: pl.DataFrame, resyncs=()) -> pl.DataFrame:
     )
 
 
-def classify(df: pl.DataFrame, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+def assign_regimes(df: pl.DataFrame, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Label post-cutoff rows using entry information, including rows with missing exits."""
     valid = df.filter(pl.all_horizontal(pl.col("depth", "rv_30s", "imb_1").is_finite()),
                       pl.col("depth") > 0)
     ts = pl.col("ts_ns")
     # Calibration uses predictors only. No forward-return availability filter here.
     prior = valid.filter(ts < CUTOFF_NS)
-    later = valid.filter(ts > CUTOFF_NS, pl.col("fwd_1s").is_finite())
+    later = valid.filter(ts > CUTOFF_NS)
     if not prior.height or not later.height:
         raise ValueError(f"{product} needs valid 30 s histories before and scored rows after {CUTOFF_UTC}")
     limits, labels = [], []
@@ -75,9 +76,17 @@ def classify(df: pl.DataFrame, product: str) -> tuple[pl.DataFrame, pl.DataFrame
         labels.append(pl.when(x <= lo).then(0).when(x <= hi).then(1).otherwise(2)
                       .cast(pl.UInt8).alias(column))
     time = ts.cast(pl.Datetime("ns", "UTC"))
-    scored = later.select("imb_1", "fwd_1s", time.dt.date().alias("utc_day"),
-                          (time.dt.hour() // 6).cast(pl.UInt8).alias("utc_hour"), *labels)
-    return scored, pl.DataFrame(limits)
+    labeled = later.with_columns(time.dt.date().alias("utc_day"),
+                                 (time.dt.hour() // 6).cast(pl.UInt8).alias("utc_hour"), *labels)
+    return labeled, pl.DataFrame(limits)
+
+
+def classify(df: pl.DataFrame, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+    labeled, limits = assign_regimes(df, product)
+    scored = labeled.filter(pl.col("fwd_1s").is_finite())
+    if not scored.height:
+        raise ValueError(f"{product} needs scored rows after {CUTOFF_UTC}")
+    return scored.select("imb_1", "fwd_1s", "utc_day", "utc_hour", *LEVELS), limits
 
 
 def daily_scores(df: pl.DataFrame, product: str) -> pl.DataFrame:

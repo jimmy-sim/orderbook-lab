@@ -87,7 +87,7 @@ The script writes three aggregate tables and a figure under `results/` and packa
 - `regime_summary.csv` gives each observed UTC date equal weight in the medians. Constant signals or returns leave rank IC undefined. The summary excludes undefined values and reports the number of dates with a valid score.
 - `regimes.png` plots the daily rank ICs and their medians. A higher median indicates a stronger typical association between imbalance and the next one-second return.
 
-These comparisons are exploratory. I chose the groups after reviewing Phase 1. The groups can cover different dates, volatility and depth can move together, and nearby returns overlap. The analysis measures association. A profitability test would also need execution costs within each group.
+These comparisons are exploratory. I chose the groups after reviewing Phase 1. The groups can cover different dates, volatility and depth can move together, and nearby returns overlap. The analysis measures association.
 
 ### Does the relationship between depth and predictability change with volatility?
 
@@ -105,6 +105,26 @@ For each market and UTC date, the analysis measures rank IC within each of nine 
 The summary takes the median of the daily differences. A date contributes only when all required correlations are defined. The `_1h` columns repeat the comparison with at least 36,000 valid snapshots per required group, equivalent to one hour of coverage in total. The observations can overlap and the bands still contain variation in volatility. These comparisons are descriptive.
 
 `results/interaction.zip` contains the daily group scores, paired differences, summary, calibration thresholds and a chart. Raw recordings and per-snapshot predictions stay local.
+
+## Phase 3 — Can trading selectively cover the spread and fees?
+
+[`regime_costs.py`](regime_costs.py) simulates one-second trades using the imbalance rule and the same entry conditions as Phase 2. It reads local book recordings directly and requires no model training.
+
+```bash
+uv run --frozen python regime_costs.py
+```
+
+At each whole UTC second after the cutoff, positive imbalance triggers a simulated long and negative imbalance triggers a short. Zero signals are skipped. The position closes one second later, before any new entry. The fixed schedule prevents overlap and allows each filter to skip trades without changing the timing of other opportunities. The primary rule uses all nonzero signals. A sensitivity check requires absolute imbalance of at least 0.90, meaning one side holds at least 95% of the size displayed at the best bid and ask combined.
+
+For each completed trade, the simulation takes the signed mid-price log return in basis points, subtracts half the entry spread and half the exit spread, then subtracts the taker fee twice. Flat prices still incur costs. An interruption or invalid exit quote leaves the return unknown. The tables count those signals as missing exits and exclude them from return averages.
+
+`results/regime_costs.zip` contains daily estimates, a summary, all six fee scenarios, the calibration thresholds and a chart. The summary and chart use the lowest positive taker fee tested (5 bps per side). Each rule has its own baseline covering all conditions.
+
+- **Net return** is the mean in bps per completed trade. A positive number indicates a modeled profit. The break-even fee per side is half the mean return after the spread.
+- **Relative performance** compares each group with its baseline. The chart colors show the difference in per-trade averages. The summary also reports the median of daily differences on matched UTC dates. A group can outperform the baseline and still lose money.
+- **Coverage** includes trade counts and dates traded. Each trade can appear in several summaries, such as its UTC window and its depth–volatility cell. Only disjoint groups can be added together.
+
+This exploratory backtest assumes immediate fills at the best quotes, equal notional and the ability to short. It omits latency, slippage beyond the spread, market impact and borrowing costs. The filters were chosen after studying this sample. A separate recording period is needed to test whether any apparent advantage persists.
 
 ---
 
@@ -129,6 +149,7 @@ flowchart LR
 | [`features.py`](features.py) | Turns raw snapshots into predictors (spread, order book imbalance, microprice, trade flow, recent returns, volatility) and into labels (future price moves at 1/5/30/60 s). |
 | [`evaluate.py`](evaluate.py) | Trains four models (from a one-feature baseline to gradient-boosted trees) and scores them on future data only. |
 | [`costs.py`](costs.py) | Simulates a simple one-position-at-a-time strategy on the predictions and computes profit after spread and fees across six fee tiers. |
+| [`regime_costs.py`](regime_costs.py) | Compares one-second imbalance trades across depth, volatility and UTC hours after spread and taker fees. |
 | [`run_all.py`](run_all.py) | One command runs the whole pipeline, from raw data to results; runtime grows with the recording. |
 | [`plots.py`](plots.py) | Redraws the figures in this README from the latest results as clean SVGs. |
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
