@@ -89,6 +89,23 @@ The script writes three aggregate tables and a figure under `results/` and packa
 
 These comparisons are exploratory. I chose the groups after reviewing Phase 1. The groups can cover different dates, volatility and depth can move together, and nearby returns overlap. The analysis measures association. A profitability test would also need execution costs within each group.
 
+### Does the relationship between depth and predictability change with volatility?
+
+[`interaction.py`](interaction.py) groups individual snapshots by both depth and volatility. It uses the same cutoff, thresholds and continuity checks as `regimes.py`. The separate summaries in `regimes.zip` cannot recover which conditions occurred together, so this step reads the local book recordings directly.
+
+```bash
+uv run --frozen python interaction.py
+```
+
+For each market and UTC date, the analysis measures rank IC within each of nine possible combinations. Two comparisons answer different questions.
+
+1. **Depth gap.** Within one volatility band, subtract the thin-book IC from the deep-book IC. A positive gap means imbalance had a stronger positive relationship with the next one-second return in deep books.
+2. **Interaction.** Subtract one band's depth gap from another on the same date. For example, a volatile gap of 0.08 and a quiet gap of 0.13 give a volatile-minus-quiet difference of −0.05. In this example, the depth gap was smaller in volatile conditions.
+
+The summary takes the median of the daily differences. A date contributes only when all required correlations are defined. The `_1h` columns repeat the comparison with at least 36,000 valid snapshots per required group, equivalent to one hour of coverage in total. The observations can overlap and the bands still contain variation in volatility. These comparisons are descriptive.
+
+`results/interaction.zip` contains the daily group scores, paired differences, summary, calibration thresholds and a chart. Raw recordings and per-snapshot predictions stay local.
+
 ---
 
 ## How it works
