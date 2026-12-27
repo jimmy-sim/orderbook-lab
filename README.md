@@ -2,7 +2,9 @@
 
 **Can Coinbase order book imbalance predict the next price move, and can a trader earn enough to cover execution costs?**
 
-I recorded BTC-USD and ETH-USD every 100 ms and tested forecasts on later data. During periods of high volatility, Bitcoin's one-second signal was stronger in deep books than in thin ones on **all 18 observed dates**. Even the best one-second filter in the simulation retained only **0.368 basis points** per trade after the spread, enough to cover **3.7%** of the lowest positive round-trip fee I tested.
+I recorded BTC-USD and ETH-USD every 100 ms for about **548 hours per market**. Order book imbalance predicted one-second price moves, especially for BTC. Trading on that signal lost money after costs. Even with zero fees, all 12 passive entry simulations lost money on average.
+
+A risk filter reduced ETH losses compared with random selection on **all 18 evaluation dates**. Lower fees from fewer fills accounted for **73% of that improvement** under the main queue assumption. The filter still lost money every day.
 
 [Research notebook](notebooks/project_walkthrough.ipynb) · [Aggregate results](examples/demo_results) · [Reproduction instructions](#reproduce-the-analysis)
 
@@ -120,7 +122,7 @@ The table shows the [best observed group](examples/demo_results/regime_costs_sum
 | BTC-USD | High / deep | 133,033 | +0.401 | 0.033 | +0.368 | **−9.632** |
 | ETH-USD | High / medium | 62,985 | +0.278 | 0.660 | −0.382 | **−10.382** |
 
-The BTC filter beat the unfiltered strong-signal baseline on **17 of 18 dates** and lost money on average on every date after fees. Its break-even fee was **0.184 bps per side**. For ETH, even a zero-fee taker lost money on average in every group because the spread exceeded the gross return.
+The BTC filter covered just 3.7% of the 10 bp round-trip fee. It beat the unfiltered strong-signal baseline on **17 of 18 dates** and lost money on average on every date after fees. Its break-even fee was **0.184 bps per side**. For ETH, even a zero-fee taker lost money on average in every group because the spread exceeded the gross return.
 
 These results are exploratory. I chose the filters after studying the same sample. The simulation assumes immediate fills at the best quotes, equal notional and the ability to short. It omits latency, additional slippage, market impact and borrowing costs. A separate recording period would be needed to test whether the apparent advantages persist.
 
@@ -128,7 +130,7 @@ These results are exploratory. I chose the filters after studying the same sampl
 
 ## Phase 4 — Can a passive order capture the spread?
 
-**Experiment in progress.** The optimistic maker scenario in Phase 1 assumed every passive order filled. Phase 3 paid the spread to trade immediately. This [replay](passive.py) tests the trade-off. A resting bid can earn half the spread on entry, but it may fill just as the price starts falling.
+In Phase 1, the optimistic maker scenario assumed every passive order filled. I [replayed the recorded trades](passive.py) to test when a resting order might actually execute. A resting bid can earn half the spread on entry, but it may fill just as the price starts falling.
 
 Every two seconds after the December 1 cutoff, the replay compares two separate hypothetical orders. The **aligned** policy posts a bid when bid size exceeds ask size and an ask when ask size is larger. The **opposite** policy quotes the other side. Both keep their original price for up to one second.
 
@@ -140,19 +142,47 @@ The recordings show executed trades and aggregate size at each price. Individual
 | Displayed | Opposing volume at the quote exceeds the initial visible size ahead, or a trade goes through the quote |
 | Through | An opposing trade prints strictly beyond the limit, below a bid or above an ask |
 
-The replay measures how often orders fill and how the mid-price moves over the next second. It then simulates an immediate exit across the spread. A negative **markout** means the price moved against the position after the fill. The fee table charges one maker fee and one taker fee and reports returns per fill and per submitted quote. Unfilled orders contribute zero to the latter.
+### What happened after a fill?
 
-[Replay protocol and output definitions](docs/passive.md) · [Run on local recordings](#rebuild-from-local-recordings)
+The main simulation uses aligned orders behind the displayed size. The **one-second markout** measures how far the midpoint moved in the position’s favor over the second following the first book sample at or after the fill. A negative markout counts as an adverse move. I then simulated closing the position across the spread, with a 0 bp maker fee on entry and a 5 bp taker fee on exit.
+
+| Market | Quotes | Fills | Fill rate | Adverse moves | Mean markout | Before fees | After fees |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BTC-USD | 656,953 | 176,146 | 26.8% | 59.1% | −0.478 | −0.825 | **−5.825** |
+| ETH-USD | 652,422 | 122,758 | 18.8% | 54.1% | −0.289 | −1.204 | **−6.204** |
+
+The last three columns are basis points per fill. On BTC, posting a bid or ask earned an average 0.025 bps relative to the initial midpoint. The midpoint moved 0.345 bps against the order between submission and the fill reference, then another 0.478 bps over the next second. Crossing the spread to exit cost 0.027 bps.
+
+![Aligned BTC and ETH orders filled more often at the front of the queue. Mean returns were negative before fees under all three queue assumptions.](docs/passive_queue.png)
+
+**All 12 combinations** of market, side policy and queue assumption [lost money on average before fees](examples/demo_results/passive_summary.csv). Even the best case, aligned BTC orders at the front of the queue, lost 0.172 bps per fill. The simulation cannot observe cancellations ahead of an order or recover its true queue position.
+
+[Replay protocol](docs/passive.md) · [Daily outcomes](examples/demo_results/passive_daily.csv) · [Fee scenarios](examples/demo_results/passive_fees.csv)
 
 ---
 
 ## Phase 5 — Can a filter reduce adverse selection?
 
-The [experiment](docs/avoidance.md) asks whether the book at submission can flag orders likely to fill just before the price moves against them. For each market, I use earlier simulated fills to fit a logistic regression. The model estimates the chance of a negative one-second markout if the order fills.
+I trained a logistic regression for each market to estimate the risk of an adverse move **if an aligned quote filled**. The predictors describe the book at submission and the preceding second. I used simulated fills before December 1 at 12:00 UTC for training and skipped later quotes whose scores exceeded the 75th percentile of all earlier quote scores.
 
-I freeze the model and its risk threshold at December 1, 2026 at 12:00 UTC. On later dates, the replay compares quoting every eligible opportunity with skipping high-risk quotes. A third comparison skips the same number of quotes at random on each date. This controls for the effect of trading less often.
+### Did the filter beat skipping quotes at random?
 
-The primary measures are the adverse share of fills, the mean markout and the net return per original opportunity. A skipped quote earns zero. A filter can improve on random selection and still lose money. The dates overlap the earlier studies, so the comparison is exploratory.
+The benchmark selects the same number of quotes as the filter on each date, uniformly at random. I calculated its expected return exactly. The table uses the displayed queue and the same 5 bp total fee per fill as Phase 4. Returns are **basis points per original opportunity**. Skips and unfilled quotes earn zero.
+
+| Market | Quotes kept | Quote all | Random selection | Risk filter | Filter − random | Dates ahead of random |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC-USD | 78.0% | −1.562 | −1.220 | −1.241 | **−0.021** | 4/18 |
+| ETH-USD | 66.5% | −1.167 | −0.728 | −0.640 | **+0.088** | 18/18 |
+
+![Daily net return of filtered quotes minus expected random selection. ETH exceeded the benchmark on all 18 dates and BTC on four.](docs/avoidance_daily.png)
+
+**ETH filled less often.** Of 433,581 retained quotes, 68,860 filled. A random selection of the same daily size would have filled about 77,194 times. The resulting fee savings contributed 0.064 of the 0.088 bp improvement per opportunity, or **73%**. ETH beat the benchmark on all 18 dates under each queue assumption. With the displayed queue, the filtered strategy still lost money on every date for both markets.
+
+**BTC filled more often.** About 3,386 additional fills relative to random selection cost 0.026 bps per opportunity in extra fees, erasing a 0.005 bp advantage before fees.
+
+Among filled orders, the share followed by an adverse move fell from 59.14% to 58.61% for BTC and from 54.08% to 53.82% for ETH. The [test AUC](examples/demo_results/avoidance_models.csv) was **0.519 for BTC** and **0.503 for ETH** among displayed-queue fills. An AUC of 0.500 represents chance ranking. The ETH model barely distinguished adverse fills from other fills. These results are exploratory because Phase 4 had already examined the same dates.
+
+[Filter design](docs/avoidance.md) · [Daily comparisons](examples/demo_results/avoidance_daily.csv) · [All queue assumptions](examples/demo_results/avoidance_summary.csv)
 
 ---
 
@@ -199,7 +229,7 @@ flowchart LR
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
 | [`fixed_holdout.py`](fixed_holdout.py) | Tracks a predeclared one-second order-book imbalance rule on data recorded after Dec 1, 2026 at 12:00 UTC. |
 | [`automation.sh`](automation.sh) | On macOS, installs a daily launchd job that runs the evaluation and redraws the figures. |
-| [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Reproduces the three phases from aggregate tables and illustrates leakage controls on a constructed book. |
+| [`notebooks/project_walkthrough.ipynb`](notebooks/project_walkthrough.ipynb) | Reproduces comparisons across all five phases from aggregate tables and illustrates leakage controls on a constructed book. |
 | [`tests/`](tests) | Checks the subtle parts on hand-built data (see below). |
 
 GitHub Actions runs the tests and executes the notebook with its bundled results on each push to `main` and on pull requests. This checks that the public demonstration works without local raw data.
@@ -246,7 +276,7 @@ uv run --frozen python interaction.py
 uv run --frozen python regime_costs.py
 ```
 
-The last three commands each read the recorded books directly. They write aggregate CSVs and a chart under `results/` and package them in `regimes.zip`, `interaction.zip` and `regime_costs.zip`, respectively. The notebook generates the two figures shown above for Phases 2 and 3.
+The last three commands each read the recorded books directly. They write aggregate CSVs and a chart under `results/` and package them in `regimes.zip`, `interaction.zip` and `regime_costs.zip`, respectively. The notebook generates the figures for Phases 2–5 from the aggregate tables.
 
 Phase 4 uses both the recorded books and the trade files after December 1, 2026 at 12:00 UTC. It runs independently of the earlier commands.
 
