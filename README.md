@@ -126,6 +126,26 @@ These results are exploratory. I chose the filters after studying the same sampl
 
 ---
 
+## Phase 4 — Can a passive order capture the spread?
+
+**Experiment in progress.** The optimistic maker scenario in Phase 1 assumed every passive order filled. Phase 3 paid the spread to trade immediately. This [replay](passive.py) tests the trade-off. A resting bid can earn half the spread on entry, but it may fill just as the price starts falling.
+
+Every two seconds after the December 1 cutoff, the replay compares two separate hypothetical orders. The **aligned** policy posts a bid when bid size exceeds ask size and an ask when ask size is larger. The **opposite** policy quotes the other side. Both keep their original price for up to one second.
+
+The recordings show executed trades and aggregate size at each price. Individual queue positions are unknown, so I compare three assumptions for a very small order.
+
+| Queue model | What counts as a fill |
+|---|---|
+| Front | The first opposing trade at the quote or through it |
+| Displayed | Opposing volume at the quote exceeds the initial visible size ahead, or a trade goes through the quote |
+| Through | An opposing trade prints strictly beyond the limit, below a bid or above an ask |
+
+The replay measures how often orders fill and how the mid-price moves over the next second. It then simulates an immediate exit across the spread. A negative **markout** means the price moved against the position after the fill. The fee table charges one maker fee and one taker fee and reports returns per fill and per submitted quote. Unfilled orders contribute zero to the latter.
+
+[Replay protocol and output definitions](docs/passive.md) · [Run on local recordings](#rebuild-from-local-recordings)
+
+---
+
 ## How it works
 
 ```mermaid
@@ -142,6 +162,9 @@ flowchart LR
     G --> H
     H --> I[interaction.py<br/>paired depth gaps]
     H --> J[regime_costs.py<br/>one-second returns]
+    C --> K[passive.py<br/>queue and execution replay]
+    G --> K
+    K --> R
     H --> R
     I --> R
     J --> R
@@ -157,6 +180,7 @@ flowchart LR
 | [`regimes.py`](regimes.py) | Scores imbalance by volatility, displayed depth and UTC window. |
 | [`interaction.py`](interaction.py) | Compares deep and thin books within the same date and volatility band. |
 | [`regime_costs.py`](regime_costs.py) | Compares one-second imbalance trades across depth, volatility and UTC hours after spread and taker fees. |
+| [`passive.py`](passive.py) | Replays passive entries against actual trade prints, measures adverse selection and simulates taker exits. |
 | [`run_all.py`](run_all.py) | Runs the Phase 1 evaluation from raw data. Runtime grows with the recording. |
 | [`plots.py`](plots.py) | Redraws the Phase 1 figures from the latest local evaluation. |
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
@@ -211,11 +235,19 @@ uv run --frozen python regime_costs.py
 
 The last three commands each read the recorded books directly. They write aggregate CSVs and a chart under `results/` and package them in `regimes.zip`, `interaction.zip` and `regime_costs.zip`, respectively. The notebook generates the two figures shown above for Phases 2 and 3.
 
+Phase 4 uses both the recorded books and the trade files after December 1, 2026 at 12:00 UTC. It runs independently of the earlier commands.
+
+```bash
+uv run --frozen python passive.py
+```
+
+The replay processes one market and UTC date at a time. `results/passive.zip` contains four aggregate CSVs and a figure. Raw observations stay local.
+
 ### Recorder and Phase 1 automation
 
 On macOS, `./recorder.sh install` starts recording at login and restarts the recorder after a crash. Locking the screen allows collection to continue. Sleep, shutdown and logout interrupt it. Even with automatic restart after a power failure, recording requires a new login. Keep the repository outside Desktop and Documents to avoid macOS background access restrictions. For continuous collection, enable *Prevent automatic sleeping when the display is off* in System Settings.
 
-`./automation.sh install` runs Phase 1 immediately, at login and daily at 4:00 AM local time while the Mac is on and the user is logged in. It skips missed days. The job updates the model results, daily stability and fixed-rule reports, and Phase 1 figures in `docs/`. The recorder can keep running because it publishes completed Parquet files atomically. Phases 2 and 3 run separately.
+`./automation.sh install` runs Phase 1 immediately, at login and daily at 4:00 AM local time while the Mac is on and the user is logged in. It skips missed days. The job updates the model results, daily stability and fixed-rule reports, and Phase 1 figures in `docs/`. The recorder can keep running because it publishes completed Parquet files atomically. Phases 2–4 run separately.
 
 `./automation.sh status` reports the latest run. Detailed logs are in `logs/automation.log`. Running `./automation.sh uninstall` removes the scheduled analysis and leaves the recorder unchanged.
 
@@ -226,7 +258,7 @@ Data goes to `data/` and results to `results/`. Neither is committed. The record
 ## Limitations and what's next
 
 - **More market regimes.** The sample spans 25 calendar dates. An independent recording period would help check whether differences between regimes persist.
-- **A realistic maker simulation.** The cost model's maker case assumes passive orders always fill. The real question for a market maker is where an order sits in the queue and whether it fills just before the price moves against it. Modeling that is the natural next step.
+- **Queue uncertainty.** Phase 4 estimates fills from prints. Order-level data would help distinguish cancellations ahead of an order from those behind it and test the queue assumptions.
 - **One exchange, two products.** Other venues and less liquid coins may behave differently.
 
 ---
