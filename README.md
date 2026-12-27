@@ -146,6 +146,16 @@ The replay measures how often orders fill and how the mid-price moves over the n
 
 ---
 
+## Phase 5 — Can a filter reduce adverse selection?
+
+The [experiment](docs/avoidance.md) asks whether the book at submission can flag orders likely to fill just before the price moves against them. For each market, I use earlier simulated fills to fit a logistic regression. The model estimates the chance of a negative one-second markout if the order fills.
+
+I freeze the model and its risk threshold at December 1, 2026 at 12:00 UTC. On later dates, the replay compares quoting every eligible opportunity with skipping high-risk quotes. A third comparison skips the same number of quotes at random on each date. This controls for the effect of trading less often.
+
+The primary measures are the adverse share of fills, the mean markout and the net return per original opportunity. A skipped quote earns zero. A filter can improve on random selection and still lose money. The dates overlap the earlier studies, so the comparison is exploratory.
+
+---
+
 ## How it works
 
 ```mermaid
@@ -165,6 +175,8 @@ flowchart LR
     C --> K[passive.py<br/>queue and execution replay]
     G --> K
     K --> R
+    K --> L[avoidance.py<br/>pre-quote risk filter]
+    L --> R
     H --> R
     I --> R
     J --> R
@@ -181,6 +193,7 @@ flowchart LR
 | [`interaction.py`](interaction.py) | Compares deep and thin books within the same date and volatility band. |
 | [`regime_costs.py`](regime_costs.py) | Compares one-second imbalance trades across depth, volatility and UTC hours after spread and taker fees. |
 | [`passive.py`](passive.py) | Replays passive entries against actual trade prints, measures adverse selection and simulates taker exits. |
+| [`avoidance.py`](avoidance.py) | Tests a fixed adverse selection filter against all aligned quotes and random selection at the same daily quote count. |
 | [`run_all.py`](run_all.py) | Runs the Phase 1 evaluation from raw data. Runtime grows with the recording. |
 | [`plots.py`](plots.py) | Redraws the Phase 1 figures from the latest local evaluation. |
 | [`stability.py`](stability.py) | Summarizes out-of-sample correlation and direction accuracy by UTC day in `results/daily_stability.csv`. |
@@ -243,11 +256,19 @@ uv run --frozen python passive.py
 
 The replay processes one market and UTC date at a time. `results/passive.zip` contains four aggregate CSVs and a figure. Raw observations stay local.
 
+Phase 5 reads the same raw files on **both sides** of the December 1 cutoff. The [risk filter](docs/avoidance.md) runs the passive simulation internally. It leaves Phase 4 outputs unchanged.
+
+```bash
+uv run --frozen python avoidance.py
+```
+
+`results/avoidance.zip` contains daily and pooled comparisons, model diagnostics and a chart.
+
 ### Recorder and Phase 1 automation
 
 On macOS, `./recorder.sh install` starts recording at login and restarts the recorder after a crash. Locking the screen allows collection to continue. Sleep, shutdown and logout interrupt it. Even with automatic restart after a power failure, recording requires a new login. Keep the repository outside Desktop and Documents to avoid macOS background access restrictions. For continuous collection, enable *Prevent automatic sleeping when the display is off* in System Settings.
 
-`./automation.sh install` runs Phase 1 immediately, at login and daily at 4:00 AM local time while the Mac is on and the user is logged in. It skips missed days. The job updates the model results, daily stability and fixed-rule reports, and Phase 1 figures in `docs/`. The recorder can keep running because it publishes completed Parquet files atomically. Phases 2–4 run separately.
+`./automation.sh install` runs Phase 1 immediately, at login and daily at 4:00 AM local time while the Mac is on and the user is logged in. It skips missed days. The job updates the model results, daily stability and fixed-rule reports, and Phase 1 figures in `docs/`. The recorder can keep running because it publishes completed Parquet files atomically. Phases 2–5 run separately.
 
 `./automation.sh status` reports the latest run. Detailed logs are in `logs/automation.log`. Running `./automation.sh uninstall` removes the scheduled analysis and leaves the recorder unchanged.
 

@@ -27,15 +27,21 @@ MAKER, TAKER = next((costs.pct_to_bps(m), costs.pct_to_bps(t))
                     for _, m, t in costs.FEE_TIERS if t > 0 and m == 0)
 
 
+def valid_quotes(book: pl.DataFrame) -> np.ndarray:
+    bid, ask, bs, az = (book[c].to_numpy() for c in BOOK[1:])
+    valid = (bid > 0) & (ask > bid) & (bs > 0) & (az > 0)
+    for col in (bid, ask, bs, az):
+        valid &= np.isfinite(col)
+    return valid
+
+
 def eligible(book: pl.DataFrame, trades: pl.DataFrame, resyncs, cutoff: int):
     """Use the same complete two-second windows for all counterfactuals."""
     ts = book["ts_ns"].to_numpy()
     starts = np.flatnonzero((ts > cutoff) & (ts % (2 * SECOND) == 0))
     ends = ts[starts] + 2 * SECOND
-    bid, ask, bs, az = (book[c].to_numpy() for c in BOOK[1:])
-    valid = (bid > 0) & (ask > bid) & (bs > 0) & (az > 0)
-    for col in (bid, ask, bs, az):
-        valid &= np.isfinite(col)
+    valid = valid_quotes(book)
+    bs, az = book["bid_sz_1"].to_numpy(), book["ask_sz_1"].to_numpy()
     breaks = np.r_[0, np.cumsum((np.diff(ts) != STEP) | ~valid[1:])]
     last = np.minimum(starts + 2 * TICKS, len(ts) - 1)
     keep = valid[starts] & (ts[last] == ends) & (breaks[starts] == breaks[last])
@@ -159,12 +165,10 @@ def fee_grid(summary: pl.DataFrame) -> pl.DataFrame:
                 net_per_fill_bps=net, net_per_quote_bps=(net * pl.col("fill_rate")).fill_null(0.)))
 
 
-def replay(data: Path, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+def recording_days(data: Path, product: str, first_day: str):
     """Read only one product and UTC date at a time."""
     root = data / "book" / f"product={product}"
-    days = sorted(d for d in root.glob("date=*") if d.name[5:] >= CUTOFF_UTC[:10])
-    resyncs = F.load_resyncs(product, data)
-    daily, coverage = [], []
+    days = sorted(d for d in root.glob("date=*") if d.name[5:] >= first_day)
     for folder in days:
         day = folder.name[5:]
         print(f"{product}  {day}", flush=True)
@@ -178,6 +182,14 @@ def replay(data: Path, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
         else:
             trades = pl.DataFrame(schema=dict(ts_ns=pl.Int64, exch_ns=pl.Int64, trade_id=pl.Int64,
                                               taker_side=pl.String, price=pl.Float64, size=pl.Float64))
+        yield day, book, trades
+        del book, trades
+
+
+def replay(data: Path, product: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+    resyncs = F.load_resyncs(product, data)
+    daily, coverage = [], []
+    for day, book, trades in recording_days(data, product, CUTOFF_UTC[:10]):
         orders, counts = simulate_day(book, trades, resyncs)
         coverage.append(dict(product=product, utc_day=day, **counts))
         if orders is not None:
