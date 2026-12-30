@@ -1,19 +1,8 @@
-"""Draw the README charts from the latest results.
+"""Plot the Phase 1 signal, forecasts, costs and daily imbalance scores.
 
-    uv run python run_all.py   # first: rebuild results/
-    uv run python plots.py     # then: writes docs/*.svg (+ .png copies)
-
-Charts
-------
-signal           average mid move 1s later, by top-of-book imbalance (the signal itself)
-decay            out-of-sample rank correlation vs. horizon (how fast the signal fades)
-edge_vs_fees     best gross edge per trade vs. round-trip taker fees (why it isn't tradeable)
-holdout_daily    daily rank correlation of the predeclared imbalance rule
-
-The first three describe the same evaluation window: the signal chart is cut to
-the time window that run_all.py evaluated, so rerunning plots.py while the
-recorder keeps writing doesn't mix in newer data. The holdout chart covers only
-days after the predeclared cutoff.
+Run after run_all.py. The signal plot reads the recorded books, limiting
+each market to the last prediction timestamp. Local runs write both PNG and
+SVG files to results/figures/ so the published charts stay unchanged.
 """
 
 from __future__ import annotations
@@ -33,11 +22,11 @@ import features as F  # noqa: E402
 
 ROOT = Path(__file__).parent
 RESULTS = ROOT / "results"
-DOCS = ROOT / "docs"
+FIGURES = RESULTS / "figures"
 
 COLORS = {"BTC-USD": "tab:blue", "ETH-USD": "tab:orange"}
 FEE_GRAY = "#b8bcc4"
-MODEL = "logit"  # all-feature model reported in the README table
+MODEL = "logit"
 HORIZONS = [1, 5, 30, 60]
 BUCKETS = 10
 LINE = dict(linewidth=1.5, marker="o", markersize=7)
@@ -54,12 +43,12 @@ def window() -> tuple[dict[str, int], str]:
 
 
 def save(fig, stem: str) -> None:
-    """Write docs/<stem>.svg (shown in the README) and a .png copy."""
+    """Save both formats for local use."""
     fig.tight_layout()
-    svg = DOCS / f"{stem}.svg"
+    svg = FIGURES / f"{stem}.svg"
     fig.savefig(svg, facecolor="white")
     svg.write_text("\n".join(line.rstrip() for line in svg.read_text().splitlines()) + "\n")
-    fig.savefig(DOCS / f"{stem}.png", dpi=150, facecolor="white")
+    fig.savefig(FIGURES / f"{stem}.png", dpi=150, facecolor="white")
     plt.close(fig)
 
 
@@ -82,7 +71,7 @@ def signal(ends: dict[str, int], note: str) -> None:
         )
         ax.plot(g["imb_1"], g["fwd_1s"], color=COLORS[product], label=product, **LINE)
     ax.axhline(0, color="black", linewidth=1)
-    ax.set_title(f"Mean 1 s mid move by top-of-book imbalance (deciles; {note})")
+    ax.set_title(f"Mean 1 s mid move by top-of-book imbalance (deciles, {note})")
     ax.set_xlabel("Top-of-book imbalance (−1 = all ask size, +1 = all bid size)")
     ax.set_ylabel("Mean 1 s mid return (bps)")
     ax.grid(True, alpha=0.3)
@@ -100,7 +89,7 @@ def decay(note: str) -> None:
         ax.plot(HORIZONS, [ic[h] for h in HORIZONS], color=color, label=product, **LINE)
     ax.axhline(0, color="black", linewidth=1)
     ax.set_xscale("log")
-    ax.set_title(f"Out-of-sample rank IC by horizon ({MODEL}, walk-forward; {note})")
+    ax.set_title(f"Out-of-sample rank IC by horizon ({MODEL}, walk-forward, {note})")
     ax.set_xlabel("Prediction horizon (seconds)")
     ax.set_ylabel("Spearman rank IC")
     ax.grid(True, which="both", alpha=0.3)
@@ -170,14 +159,14 @@ def holdout_figure(daily: pl.DataFrame):
 
 def main() -> None:
     plt.style.use("default")
-    DOCS.mkdir(exist_ok=True)
+    FIGURES.mkdir(parents=True, exist_ok=True)
     ends, note = window()
     decay(note)
     edge_vs_fees(note)
     signal(ends, note)
     daily = pl.read_csv(RESULTS / "fixed_holdout_daily.csv", try_parse_dates=True)
     save(holdout_figure(daily), "holdout_daily")
-    print(f"wrote {', '.join(sorted(p.name for p in DOCS.glob('*.svg')))} (+ .png) to {DOCS}")
+    print(f"wrote {', '.join(sorted(p.name for p in FIGURES.glob('*.svg')))} (+ .png) to {FIGURES}")
 
 
 if __name__ == "__main__":

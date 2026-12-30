@@ -1,29 +1,14 @@
-"""Record Coinbase Exchange order book snapshots and trades to Parquet.
+"""Record Coinbase Exchange order books and trades from the public WebSocket.
 
-Research only: this connects to Coinbase's free public market-data feed. It needs no
-account or API key and cannot place orders.
+A snapshot initializes each book. level2_batch messages update it between
+samples. The matches channel supplies trades and heartbeats carry trade IDs.
+The recorder only reads market data and needs no API key.
 
-What it does
-------------
-* Subscribes to `level2_batch` (book updates batched every 50ms), `matches` (every trade)
-  and `heartbeat` (once a second, carries the latest trade id).
-* Keeps a full local copy of each order book: starts from the `snapshot` message, then
-  applies every `l2update`.
-* Every SAMPLE_MS milliseconds it saves the top DEPTH levels of each book (one row).
-* Saves every trade as it arrives.
-* Buffers rows in memory and writes a new Parquet file every FLUSH_S seconds into
-  hourly folders: data/{book,trades}/product=BTC-USD/date=YYYY-MM-DD/hour=HH/*.parquet
-* If the connection drops, goes quiet, or the book looks wrong (best bid >= best ask),
-  it reconnects. Reconnecting re-subscribes, which sends a fresh full snapshot, so the
-  book is rebuilt from scratch. Every such gap is appended to data/gaps.jsonl so the
-  analysis can skip those windows.
-* Missed trades are detected from jumps in Coinbase's consecutive trade ids.
-* After a pause (laptop sleep, process frozen) the local book is stale. The recorder
-  notices the late clock tick, discards the book and resyncs; it also stops saving rows
-  whenever no message has arrived for QUIET_ROW_S seconds.
+The sampler saves the top DEPTH levels every SAMPLE_MS milliseconds while
+the feed is active. Reconnects rebuild the book from a fresh snapshot.
+The recorder logs interruptions and trade ID gaps in data/gaps.jsonl.
 
-Run:  uv run python recorder.py               (BTC-USD and ETH-USD)
-      uv run python recorder.py --products BTC-USD --minutes 5
+Completed Parquet files are partitioned by product, UTC date and hour.
 """
 
 from __future__ import annotations

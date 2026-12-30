@@ -1,22 +1,41 @@
-# Passive entry replay
+# Would a resting order have filled?
 
-**Question.** When a one-second imbalance forecast looks promising, how often could a small resting order fill, and how much would remain after a market exit?
+I simulated buying at the bid or selling at the ask to save the cost of crossing the spread. Another trader has to accept that price. A bid can sit untouched as the market rises and fill just before it falls.
 
-This is an exploratory replay of the same period used in Phases 2 and 3. The primary comparison uses the displayed queue, the aligned policy and the high-volume fee scenario (0 bps maker, 5 bps taker). The opposite policy, front and through models, and other fee tiers are sensitivity checks.
+The [replay](../passive.py) uses recorded trades to estimate which orders might have filled. Coinbase reports the total size at a price. I can’t see an individual order’s place in line, so I tried three assumptions.
 
-## Order schedule
+| Queue | Evidence for a fill |
+|---|---|
+| Front | The first opposing trade at the limit price or beyond it |
+| Displayed | Opposing trades use up more than the visible size ahead, or a trade goes through the limit |
+| Through | An opposing trade prints below a bid or above an ask |
 
-- Start at each even UTC second strictly after December 1, 2026 at 12:00 UTC. Compare independent bids and asks at the initial best prices. Each policy submits one order. Skip equal sizes.
-- A larger bid queue selects a bid for the aligned policy and an ask for the opposite policy. A larger ask queue reverses the choices. The order stays at its original limit price. The initial queue estimate decreases only as trades execute.
-- Consider trades strictly after submission and strictly before expiry one second later. Both the local receipt timestamp and the exchange timestamp must lie inside the window. This excludes delayed pre-submission trades. Clock differences and network delays can also exclude genuine matches.
-- A sell initiated by a taker can fill a bid. A taker buy can fill an ask. A quote disappearing by itself provides no evidence of execution. The [three models](../README.md#phase-4--can-a-passive-order-capture-the-spread) use the first qualifying trade and assign the original limit price even on a trade through it.
-- Take the first 100 ms book sample at or after local receipt of the fill as the markout reference. Exit ten ticks later at the best bid for a long or the best ask for a short. This schedule prevents positions from overlapping within a policy. The two policies are separate experiments.
+For example, suppose I bid at 100 USD behind 2 BTC. A sale of 1 BTC at that price fills the front model. Another 1 BTC uses up the visible queue. A further sale at 100 USD fills the displayed model. The through model waits for a sale below 100 USD.
 
-For example, suppose a bid at 100 USD has 2 BTC ahead. A sale of 1 BTC at that price triggers the front model. Another 1 BTC exactly consumes the visible queue. A further sale at 100 USD triggers the displayed model. The through model waits for a sale below 100 USD. All trades must occur within the resting window.
+## Results
 
-## Coverage
+My main comparison assumes the order joins the larger queue behind all displayed size. For each simulated fill I measured the signed midpoint move over the next second, called the markout. A negative move counts as adverse. The last three columns are basis points per fill, with no entry fee and a 5 basis point exit fee.
 
-The replay reads one UTC date at a time, deduplicates snapshots by scheduled time and trades by ID, and sorts by local time. It uses a common sample across all policies and queue assumptions. Coverage filters are retrospective data quality checks. They never select a side or change an order price.
+| Market | Quotes | Fills | Fill rate | Adverse | Markout | Before fees | Net |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BTC | 656,953 | 176,146 | 26.8% | 59.1% | −0.478 | −0.825 | −5.825 |
+| ETH | 652,422 | 122,758 | 18.8% | 54.1% | −0.289 | −1.204 | −6.204 |
+
+![Estimated fill rates and returns for the aligned policy under each queue assumption](figures/passive_queue.png)
+
+The [12 combinations](../examples/demo_results/passive_summary.csv) all lost money on average before fees. Even the best case, posting on the larger side at the front of the BTC queue, lost 0.172 basis points per fill.
+
+## How I counted fills
+
+At each even UTC second after December 1, 2026 at 12:00 UTC, I compared two policies independently. **Aligned** bids if bid size is larger and offers if ask size is larger. **Opposite** takes the other side. I skipped ties.
+
+I kept the original limit price and reduced the queue ahead only for executions. A taker sale can fill a bid and a taker purchase can fill an ask. A quote disappearing is insufficient evidence. Both the exchange and local receipt times must fall strictly inside the one-second order window. This rejects delayed trades from before submission but can miss genuine fills.
+
+I assigned the limit price at the first qualifying trade, even if the trade went through it. The first book sample at or after local receipt gives the reference midpoint. Ten ticks later I sold at the bid or bought back at the ask. This schedule keeps positions from overlapping.
+
+## Which observations counted?
+
+I deduplicated snapshots by scheduled time and trades by ID within each market and UTC date. I used the same retrospective checks for both policies and all three queue assumptions.
 
 | Column in `passive_coverage.csv` | Meaning |
 |---|---|
@@ -28,19 +47,18 @@ The replay reads one UTC date at a time, deduplicates snapshots by scheduled tim
 
 The last four counts sum to the first. A quiet second bracketed by consecutive trades counts as an opportunity with no fill. Whole periods with no book snapshots never enter the schedule.
 
-## Interpreting the output
+## Return per fill
 
-`passive_daily.csv` reports counts and means by date. `passive_summary.csv` pools counts and weights per-fill means by the number of fills. A group without fills has an undefined per-fill return.
-
-The replay uses signed log changes in basis points. Positive values favor the position. The two half-spread terms are reported as positive magnitudes.
+All components are log changes in basis points. Drift measures the move from submission to the reference midpoint. Markout measures the next second. Positive values favor the position.
 
 ```text
-before fees = entry half-spread + signed drift to the fill reference
-              + signed one-second markout − exit half-spread
+before fees = entry half-spread + drift + markout − exit half-spread
 net per fill = before fees − maker fee − taker fee
 net per quote = total net return across fills / submitted quotes
 ```
 
-The drift includes any move between the trade and the next 100 ms snapshot. The markout starts at that snapshot. `adverse_share` counts the fraction of fills with a strictly negative markout. `passive_fees.csv` applies the six scenarios in [costs.py](../costs.py). The chart in `passive.png` shows the fill rate, markout and return before fees.
+I weighted [daily means](../examples/demo_results/passive_daily.csv) by fill count. A group with no fills has no per-fill mean. The [fee table](../examples/demo_results/passive_fees.csv) uses six scenarios from [costs.py](../costs.py).
 
-The replay assumes a negligible order size, immediate placement and cancellation, no impact and an available short position. It cannot reconstruct queue priority, hidden size or cancellations. It omits inventory management, borrowing, partial fills and latency beyond the recorded timestamps. Different queue assumptions change which trades fill. A higher fill rate can coincide with worse returns. The entry schedule and exit time differ from Phase 3, so changes in average return cannot be attributed solely to passive execution.
+I assumed negligible order size, immediate placement and cancellation, and the ability to short. I can’t recover cancellations ahead of an order or hidden liquidity. The timing also differs from the one-second taker study, so the difference in returns cannot be attributed to entry method alone.
+
+[Filtering risky orders](avoidance.md) · [Research notes](research.md)

@@ -83,3 +83,10 @@ def test_trade_binning_and_flow_sign():
     # 1s flow at row 11: buys 3, sells 4 -> (3-4)/7
     assert df["tfi_1s"][11] == pytest.approx(-1 / 7)
     assert df["tfi_1s"][10] == pytest.approx(1.0)
+
+
+def test_phase_one_horizon_counts_rows_when_one_tick_is_missing():
+    book = make_book(12).filter(pl.col("ts_ns") != 5 * STEP)
+    df = F.build(book)
+    assert df["ts_ns"][10] - df["ts_ns"][0] == 11 * STEP
+    assert df["fwd_1s"][0] == 0.0  # Same segment, ten observations apart.

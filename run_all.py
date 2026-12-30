@@ -1,16 +1,16 @@
-"""Rebuild every result from the recorded data in one go.
+"""Rebuild the Phase 1 forecasts, trading simulations and fixed-rule results.
 
-    uv run python run_all.py                      # all products found in data/
-    uv run python run_all.py --products BTC-USD
+    uv run --frozen python run_all.py                      # all products found in data/
+    uv run --frozen python run_all.py --products BTC-USD
 
 Writes to results/:
-  data_summary.csv     rows, hours covered, segments, gaps per product
+  data_summary.csv     rows, coverage, segments and matched trade counts
   feature_ic.csv       rank correlation of each feature with each future move
   model_metrics.csv    out-of-sample IC / hit rate by model and horizon
   predictions_<product>.parquet   out-of-sample predictions (input to the cost analysis)
-  cost_trades.csv      toy strategy: trades, gross edge, spread, break-even fees, net P&L
+  cost_trades.csv      trades, gross returns, spreads, break-even fees and net returns
   cost_fee_grid.csv    net P&L per trade under each fee tier, best setting per horizon
-  fixed_holdout_daily.csv   daily scores for the predeclared imbalance rule
+  fixed_holdout_daily.csv   daily scores for the fixed imbalance rule
 """
 
 from __future__ import annotations

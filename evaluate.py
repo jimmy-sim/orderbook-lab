@@ -1,31 +1,14 @@
-"""How well do the features predict future mid-price moves?
+"""Evaluate forecasts on successive blocks of later observations.
 
-Splits (no shuffling, ever)
-------
-Rows are cut into N_BLOCKS consecutive time blocks. Fold i trains on every block
-before i and tests on block i ("expanding walk-forward"), so the model is always
-tested on data from *after* everything it learned from.
+Fit each model on earlier blocks, excluding training rows within EMBARGO_S
+of the test start. The CSV names imb1_ols and ols refer to standardized
+ridge regressions using imbalance alone and all features, respectively.
+The logistic model fits only nonzero moves. The tree model uses a capped
+sample of the training rows.
 
-Embargo: the last training rows have labels that look up to 60s into the future, i.e.
-into the test block. Training rows within EMBARGO_S of the test start are dropped so
-no test-period price leaks into training.
-
-Models
-------
-imb1_ols   one feature (top-of-book imbalance), linear regression. The textbook signal.
-ols        all features, linear regression (ridge with a tiny penalty for stability).
-logit      all features, logistic regression on direction (up vs down; flat rows dropped).
-gbm        all features, gradient-boosted trees (sklearn HistGradientBoosting).
-
-Metrics (on pooled out-of-sample predictions)
--------
-ic         Spearman rank correlation between prediction and realised move. The standard
-           quant measure: 0 = useless, 0.05 is already meaningful at high frequency.
-fold_ic    mean and std of IC across test folds (stability).
-hit        share of rows where sign(prediction) == sign(move), counting only rows where
-           the mid actually moved. 50% = coin flip.
-flat       share of rows where the mid did not move at all over the horizon.
-auc        (logit only) chance the model ranks a random up-move above a random down-move.
+Rank IC is the Spearman correlation between scores and returns, including
+flat returns. Hit rate excludes zero scores and zero moves. Logistic AUC
+compares up and down moves. The pooled metrics weight observations equally.
 """
 
 from __future__ import annotations

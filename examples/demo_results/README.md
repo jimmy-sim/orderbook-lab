@@ -1,19 +1,18 @@
-# Notebook results snapshot
+# Saved results
 
-These 23 CSVs summarize five studies run on a MacBook Air using BTC-USD
-and ETH-USD data recorded on a Mac Mini through December 18, 2026 at 23:00 UTC
-(about 548 recorded hours per market). The snapshot contains aggregate
-statistics only. Raw market data and individual predictions stay local.
+I recorded BTC-USD and ETH-USD on Coinbase from November 24 to December 18, 2026. These 23 tables contain aggregate results. Rebuilding the models and individual fills requires the [local recordings](../../docs/running.md).
+
+The [notebook](../../notebooks/project_walkthrough.ipynb) prints the source it uses for each study. It checks for local reports in `results/` separately for Phase 1, Phases 2–3 and Phases 4–5. Missing groups fall back to this snapshot. The written findings refer to this snapshot throughout.
 
 | File | Contents |
 |---|---|
-| `data_summary.csv` | Recording coverage and market counts |
+| `data_summary.csv` | Book coverage and counts of trades matched to snapshot bins |
 | `feature_ic.csv` | Feature correlations with future returns |
 | `model_metrics.csv` | Later-block model scores by product and horizon |
 | `cost_trades.csv` | Gross and modeled net outcomes for each tested setting |
 | `cost_fee_grid.csv` | Fee scenarios for the highest-gross setting per horizon |
 | `daily_stability.csv` | Daily scores from later-block model predictions |
-| `fixed_holdout_daily.csv` | Daily scores for the predeclared imbalance rule |
+| `fixed_holdout_daily.csv` | Daily scores for the fixed imbalance rule |
 | `regime_thresholds.csv` | Depth and volatility boundaries from the pre-cutoff sample |
 | `regime_daily.csv` | Daily imbalance scores by depth, volatility or UTC window |
 | `regime_summary.csv` | Median daily scores and coverage by group |
@@ -31,19 +30,4 @@ statistics only. Raw market data and individual predictions stay local.
 | `avoidance_summary.csv` | Pooled filter results, including returns per original opportunity |
 | `avoidance_models.csv` | Training and test counts, risk cutoffs, standardized coefficients and test AUC |
 
-All three regime exports used identical thresholds. This snapshot stores one
-copy in `regime_thresholds.csv`. The thresholds use data before December 1,
-2026 at 12:00 UTC. The comparisons use later observations.
-
-The [notebook](../../notebooks/project_walkthrough.ipynb) reports the source
-for Phase 1, Phases 2–3 and Phases 4–5 separately. For each of the latter two
-pairs it uses local `results/` only when all files in that pair are present
-(nine and seven CSVs respectively). Otherwise it uses the bundled pair.
-
-The notebook recomputes summaries from daily rows and checks that the
-Phase 5 unfiltered baseline matches Phase 4’s aligned orders. The recorded
-model coefficients and AUC come from the original run. Retraining or
-replaying individual fills requires the local recordings.
-
-The [reproduction instructions](../../README.md#reproduce-the-analysis)
-describe how to generate the tables from the original recordings.
+The depth, interaction and trading studies exported identical thresholds. I kept one copy in `regime_thresholds.csv`. The net columns in `cost_trades.csv` use the reference scenario in [costs.py](../../costs.py). The [README](../../README.md) example recomputes returns from gross and spread using a fee of 5 basis points per side.

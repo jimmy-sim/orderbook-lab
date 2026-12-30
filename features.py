@@ -1,31 +1,25 @@
 """Turn recorded book snapshots and trades into features and labels.
 
-Everything lives on the recorder's 100ms grid: one row per book snapshot.
+A snapshot represents one scheduled 100 ms tick. A gap longer than
+MAX_GAP_MS or a logged book resync starts a new segment. Rolling windows
+and forward returns stay inside segments. Horizons count rows, so shorter
+interruptions can stretch elapsed time. The regime studies additionally
+require consecutive ticks.
 
-Segments
---------
-The grid has holes: reconnects, the laptop sleeping, recorder restarts. A feature or
-label must never reach across a hole (a "60s return" spanning a 20-minute outage is
-not a 60s return). So rows are split into *segments*: a new segment starts whenever
-the gap to the previous row is more than MAX_GAP_MS, or a logged resync falls in
-between. All rolling windows and look-aheads are computed within a segment, and rows
-whose window would cross a segment edge get null.
-
-Features (all known at time t, using only data up to t)
+Features at the current snapshot
 --------
 spread_bps        ask1 - bid1, in basis points of mid (1 bp = 0.01%)
 imb_k             (bid size - ask size) / (bid size + ask size), top k levels, k in DEPTHS.
                   +1 = all size on the bid, -1 = all on the ask.
 micro_bps         microprice minus mid, in bp. Microprice = (bid1*ask_sz1 + ask1*bid_sz1)
-                  / (bid_sz1 + ask_sz1): it leans toward the side with *less* size, i.e.
-                  toward where the price is more likely to tick next.
+                  / (bid_sz1 + ask_sz1). It leans toward the price with less size.
 tfi_Ns            trade-flow imbalance over the last N seconds:
                   (taker buy volume - taker sell volume) / total volume. 0 when no trades.
 vol_Ns            traded volume (base units) over the last N seconds
 ret_Ns            log return of mid over the last N seconds, in bp
 rv_Ns             realised volatility: std of 100ms mid log returns over the last N s, in bp
 
-Labels (the future; never used as inputs)
+Forward values used for scoring and costs
 ------
 fwd_Hs            log return of mid from t to t+H seconds, in bp, H in HORIZONS
 spread_exit_Hs    spread at t+H (for costing an exit; not a label or a feature)
@@ -154,7 +148,6 @@ def build(book: pl.DataFrame, trades: pl.DataFrame | None = None,
         cols.append(lag(((pl.col("ask_px_1") - pl.col("bid_px_1")) / pl.col("mid") * 1e4), -rows(h))
                     .alias(f"spread_exit_{h}s"))
 
-    # every window above is partitioned by `seg`, so it returns null near segment edges
     df = df.with_columns(cols)
     return df.with_columns(pl.col("ts_ns").cast(pl.Datetime("ns", "UTC")).alias("time"))
 

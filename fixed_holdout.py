@@ -1,4 +1,4 @@
-"""Predeclared, unfitted signal for data recorded after December 1, 2026.
+"""Fixed, unfitted signal for data recorded after December 1, 2026.
 
 The rule is the sign and magnitude of top-of-book imbalance (imb_1), evaluated
 against the one-second future mid-price return. No parameter is fitted or

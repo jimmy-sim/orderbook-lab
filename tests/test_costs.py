@@ -38,3 +38,13 @@ def test_cost_arithmetic():
     fee = C.pct_to_bps(0.60)
     assert t["taker_net_bps"] == pytest.approx(4 - 4 / 3 - 2 * fee)
     assert t["breakeven_taker_fee_bps"] == pytest.approx((4 - 4 / 3) / 2)
+
+
+def test_spread_changes_the_best_setting_in_the_bundled_results():
+    trades = pl.read_csv(C.EXAMPLE_TRADES)
+    comparison = C.compare_settings(trades, fee_bps=5)
+    btc = comparison.filter(product="BTC-USD")
+    assert btc["horizon"].to_list() == ["fwd_5s", "fwd_30s"]
+    assert btc["gross_bps"].round(2).to_list() == [1.14, 0.74]
+    assert btc["after_spread_bps"].round(2).to_list() == [0.48, 0.67]
+    assert btc["net_bps"].round(2).to_list() == [-9.52, -9.33]

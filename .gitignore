@@ -1,8 +1,19 @@
 .venv/
 __pycache__/
+.pytest_cache/
 .ipynb_checkpoints/
+.DS_Store
+.env
+.env.*
+
+# Recordings, local runs and exports
 data/
+results/
 logs/
 *.pid
-.DS_Store
-results/
+*.log
+*.parquet
+*.tar
+*.tar.gz
+*.zip
+*.bundle

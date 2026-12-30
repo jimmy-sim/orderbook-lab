@@ -48,7 +48,7 @@ def main() -> int:
                 "fixed_holdout_daily.csv",
                 "predictions_BTC-USD.parquet", "predictions_ETH-USD.parquet",
             )]
-            outputs += [ROOT / "docs" / f"{stem}.{suffix}"
+            outputs += [ROOT / "results" / "figures" / f"{stem}.{suffix}"
                         for stem in ("signal", "decay", "edge_vs_fees", "holdout_daily")
                         for suffix in ("svg", "png")]
             stale = [str(path) for path in outputs

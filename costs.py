@@ -1,50 +1,28 @@
-"""Does the prediction survive trading costs?
+"""Simulate trades from the out-of-sample predictions written by run_all.py.
 
-Input: the out-of-sample predictions written by run_all.py (results/predictions_*.parquet).
+Each test fold uses a cutoff on absolute scores from earlier test folds.
+The first fold only supplies scores. Each trade blocks new entries for the
+nominal horizon. Its signed mid-price return and exit spread come from the
+forward label, which counts observations and can span short recording gaps.
 
-Toy strategy, one position at a time
-------------------------------------
-Walk through the test period in time order. When flat and |prediction| is above a
-threshold, buy (prediction > 0) or sell short (< 0) one unit, hold for exactly the label
-horizon H, then close. Signals that fire while a position is open are ignored, so trades
-never overlap and each one is a separate bet.
+A taker pays half the spread at each end. The optimistic maker calculation
+adds those half-spreads and assumes both orders fill. passive.py tests
+alternative fill assumptions. Both calculations charge a fee on each leg.
 
-Threshold: "trade only on the top q% most confident predictions". To avoid peeking, the
-cut-off used in test fold k is the quantile of |prediction| over the *earlier* test folds
-only, so the first fold is never traded.
-
-Costs per round trip, in basis points of price (1 bp = 0.01%)
-------------------------------------------------------------
-gross       sign(prediction) x mid-to-mid return over H. What the signal "earns".
-spread      half the spread at entry + half at exit. Crossing the spread is how a taker
-            pays for immediacy: buy at the ask, sell at the bid.
-taker net   gross - spread - 2 x taker fee
-maker net   gross + spread - 2 x maker fee. An optimistic upper bound: assumes both legs fill
-            instantly as passive limit orders at the touch, earning the half-spread. In
-            reality passive orders fill mostly when the price is about to move against
-            them (adverse selection), and often don't fill at all.
-
-Break-even fees (per side)
---------------------------
-taker:  (gross - spread) / 2       maximum break-even taker fee per side
-maker:  (gross + spread) / 2       the same for the optimistic maker
-
-Fees
-----
-Coinbase does not publish one public table: account-specific rates appear on the
-Coinbase Advanced fees page after sign-in, and they have changed several times.
-FEE_TIERS below span scenarios reported by public sources (late 2026).
-REFERENCE selects the default scenario used in summary output.
+FEE_TIERS are hypothetical rates per side, in percent of notional. The
+reference scenario is used for the net columns in cost_trades.csv.
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
 RESULTS = Path(__file__).parent / "results"
+EXAMPLE_TRADES = Path(__file__).parent / "examples" / "demo_results" / "cost_trades.csv"
 
 # (name, maker %, taker %)  -- per side, as a percent of notional
 FEE_TIERS = [
@@ -56,6 +34,7 @@ FEE_TIERS = [
     ("zero fees", 0.00, 0.00),
 ]
 REFERENCE = "retail typical (0.60/0.40)"
+MIN_TRADES = 30
 TOP_Q = (1.0, 0.10, 0.01, 0.001)  # trade on all / top 10% / top 1% / top 0.1% of |prediction|
 
 
@@ -120,7 +99,7 @@ def fee_grid(trades: pl.DataFrame) -> pl.DataFrame:
     """Average net bp per trade under every fee tier, for the best row of each horizon
     (highest gross edge per trade with at least 30 trades)."""
     rows = []
-    for (horizon,), g in trades.filter(pl.col("trades") >= 30).group_by(["horizon"], maintain_order=True):
+    for (horizon,), g in trades.filter(pl.col("trades") >= MIN_TRADES).group_by(["horizon"], maintain_order=True):
         best = g.sort("gross_bps", descending=True).row(0, named=True)
         for name, maker, taker in FEE_TIERS:
             rows.append({
@@ -132,6 +111,23 @@ def fee_grid(trades: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(rows)
 
 
+def compare_settings(trades: pl.DataFrame, fee_bps: float) -> pl.DataFrame:
+    """Select each market's best gross and after-spread settings in hindsight."""
+    eligible = (
+        trades.filter(pl.col("trades") >= MIN_TRADES)
+        .with_columns(after_spread_bps=pl.col("gross_bps") - pl.col("spread_bps"))
+        .with_columns(net_bps=pl.col("after_spread_bps") - 2 * fee_bps)
+    )
+    rows = []
+    for metric in ("gross_bps", "after_spread_bps"):
+        best = eligible.sort(metric, descending=True).unique("product", keep="first")
+        rows.append(best.with_columns(selected_by=pl.lit(metric)))
+    return pl.concat(rows).sort("product", maintain_order=True).select(
+        "product", "selected_by", "horizon", "model", "top_q", "trades",
+        "gross_bps", "spread_bps", "after_spread_bps", "net_bps",
+    )
+
+
 def run(product: str, results: Path = RESULTS) -> tuple[pl.DataFrame, pl.DataFrame]:
     preds = pl.read_parquet(results / f"predictions_{product}.parquet")
     t = trade_table(preds).with_columns(product=pl.lit(product))
@@ -140,9 +136,23 @@ def run(product: str, results: Path = RESULTS) -> tuple[pl.DataFrame, pl.DataFra
 
 
 if __name__ == "__main__":
-    import sys
-    product = sys.argv[1] if len(sys.argv) > 1 else "BTC-USD"
-    t, g = run(product)
-    with pl.Config(tbl_rows=100, tbl_cols=20, float_precision=3, tbl_width_chars=220):
-        print(t)
-        print(g)
+    parser = argparse.ArgumentParser(description="Compare simulated trading costs.")
+    parser.add_argument("product", nargs="?", default="BTC-USD")
+    parser.add_argument("--example", action="store_true", help="use the bundled trade summary")
+    args = parser.parse_args()
+    if args.example:
+        trades = pl.read_csv(EXAMPLE_TRADES).filter(product=args.product)
+        if trades.is_empty():
+            parser.error(f"no bundled results for {args.product}")
+        fee = min(pct_to_bps(taker) for _, _, taker in FEE_TIERS if taker > 0)
+        print(f"{args.product} · simulated mean basis points per trade · {fee:g} bp fee per side")
+        for row in compare_settings(trades, fee).iter_rows(named=True):
+            horizon = row["horizon"].removeprefix("fwd_")
+            print(f"{horizon:>3} ({row['model']}, top {row['top_q']:.1%} cutoff, {row['trades']:,} trades)  "
+                  f"{row['gross_bps']:.2f} gross  {row['after_spread_bps']:.2f} after spread  "
+                  f"{row['net_bps']:.2f} after fees")
+    else:
+        t, g = run(args.product)
+        with pl.Config(tbl_rows=100, tbl_cols=20, float_precision=3, tbl_width_chars=220):
+            print(t)
+            print(g)
