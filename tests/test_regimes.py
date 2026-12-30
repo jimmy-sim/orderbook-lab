@@ -6,9 +6,9 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import features as F
-import regimes as R
-from fixed_holdout import CUTOFF_NS
+from orderbook import features as F
+from orderbook import regimes as R
+from orderbook.fixed_holdout import CUTOFF_NS
 
 STEP = F.STEP_MS * F.NS
 

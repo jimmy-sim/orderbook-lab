@@ -9,9 +9,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
 import polars as pl
 
-import costs
-import features as F
-from fixed_holdout import CUTOFF_NS, CUTOFF_UTC
+from . import DATA, RESULTS
+from . import costs
+from . import features as F
+from .fixed_holdout import CUTOFF_NS, CUTOFF_UTC
 
 SECOND = 1_000_000_000
 STEP = F.STEP_MS * F.NS
@@ -226,9 +227,9 @@ def chart(summary: pl.DataFrame, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=F.DATA)
+    parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--products", nargs="+", default=["BTC-USD", "ETH-USD"])
-    parser.add_argument("--output", type=Path, default=costs.RESULTS)
+    parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
     days, coverage = zip(*(replay(args.data, p) for p in dict.fromkeys(args.products)))
     daily = pl.concat(days)

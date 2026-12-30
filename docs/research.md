@@ -10,7 +10,7 @@ I sorted each market’s observations by imbalance and split them into ten group
 
 I [recorded](../recorder.py) trades and the first ten price levels on each side from November 24 to December 18, 2026. The [coverage estimate](../examples/demo_results/data_summary.csv) counts 100 ms per snapshot. That gives about 548 hours per market over 598 elapsed hours.
 
-I split each market into five consecutive blocks of observations. For each of the last four blocks I [fit models](../evaluate.py) on earlier data and left a 120-second gap before the test block. The longest forecast was 60 seconds. Randomly splitting rows would put many overlapping returns on opposite sides of the split.
+I split each market into five consecutive blocks of observations. For each of the last four blocks I [fit models](../orderbook/evaluate.py) on earlier data and left a 120-second gap before the test block. The longest forecast was 60 seconds. Randomly splitting rows would put many overlapping returns on opposite sides of the split.
 
 The [logistic model](../examples/demo_results/model_metrics.csv) estimated direction from imbalance, spread, recent trades and other features. I measured how well its scores ranked future midpoint returns using Spearman correlation, or rank IC.
 
@@ -21,7 +21,7 @@ The [logistic model](../examples/demo_results/model_metrics.csv) estimated direc
 
 At one second, a BTC model using imbalance alone scored 0.288. Boosted trees scored 0.301. The logistic model called 67.5% of BTC moves correctly when the forecast and move were both nonzero. The midpoint stayed flat in 37.1% of observations.
 
-The [feature code](../features.py) counts observations within each segment. A logged book resync or a gap longer than one second starts a new segment. A shorter interruption can stretch a nominal one-second return beyond one second. I required consecutive ticks in the later market condition studies.
+The [feature code](../orderbook/features.py) counts observations within each segment. A logged book resync or a gap longer than one second starts a new segment. A shorter interruption can stretch a nominal one-second return beyond one second. I required consecutive ticks in the later market condition studies.
 
 ### What changed as I collected more data?
 
@@ -34,7 +34,7 @@ The [feature code](../features.py) counts observations within each segment. A lo
 
 These are overlapping samples. I recomputed the time blocks and picked the highest gross return again at each date. The first estimate of 4.46 basis points per trade fell to 1.14 as the sample grew.
 
-I also [scored imbalance directly](../fixed_holdout.py) after December 1 at 12:00 UTC, without fitting a model. Its one-second rank IC was positive on [all 18 recorded dates](../examples/demo_results/fixed_holdout_daily.csv) in both markets. Coverage varied and adjacent returns overlap.
+I also [scored imbalance directly](../orderbook/fixed_holdout.py) after December 1 at 12:00 UTC, without fitting a model. Its one-second rank IC was positive on [all 18 recorded dates](../examples/demo_results/fixed_holdout_daily.csv) in both markets. Coverage varied and adjacent returns overlap.
 
 [Forecasts by horizon](figures/decay.png) · [Daily scores and coverage](figures/holdout_daily.png)
 
@@ -61,7 +61,7 @@ In the highest volatility band, BTC imbalance ranked one-second returns better i
 
 ## 3. Could I trade just those conditions?
 
-I [simulated a trade](../regime_costs.py) at each whole second with a nonzero imbalance, buying when bid size was larger and selling short otherwise. I closed one second later. I also tried requiring at least 95% of the size on one side.
+I [simulated a trade](../orderbook/regime_costs.py) at each whole second with a nonzero imbalance, buying when bid size was larger and selling short otherwise. I closed one second later. I also tried requiring at least 95% of the size on one side.
 
 The strongest BTC ranking and the highest return after the spread came from different groups. This chart uses all nonzero signals for the trading comparison.
 

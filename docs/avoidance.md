@@ -1,6 +1,6 @@
 # Could I spot a bad fill before quoting?
 
-I tried to skip orders likely to fill just before the price moved against me. Quoting less often can save fees, so I compared my [filter](../avoidance.py) with submitting the same number of quotes at random each day.
+I tried to skip orders likely to fill just before the price moved against me. Quoting less often can save fees, so I compared my [filter](../orderbook/avoidance.py) with submitting the same number of quotes at random each day.
 
 ## Results
 

@@ -2,7 +2,7 @@
 
 I simulated buying at the bid or selling at the ask to save the cost of crossing the spread. Another trader has to accept that price. A bid can sit untouched as the market rises and fill just before it falls.
 
-The [replay](../passive.py) uses recorded trades to estimate which orders might have filled. Coinbase reports the total size at a price. I can’t see an individual order’s place in line, so I tried three assumptions.
+The [replay](../orderbook/passive.py) uses recorded trades to estimate which orders might have filled. Coinbase reports the total size at a price. I can’t see an individual order’s place in line, so I tried three assumptions.
 
 | Queue | Evidence for a fill |
 |---|---|
@@ -57,7 +57,7 @@ net per fill = before fees − maker fee − taker fee
 net per quote = total net return across fills / submitted quotes
 ```
 
-I weighted [daily means](../examples/demo_results/passive_daily.csv) by fill count. A group with no fills has no per-fill mean. The [fee table](../examples/demo_results/passive_fees.csv) uses six scenarios from [costs.py](../costs.py).
+I weighted [daily means](../examples/demo_results/passive_daily.csv) by fill count. A group with no fills has no per-fill mean. The [fee table](../examples/demo_results/passive_fees.csv) uses six scenarios from [costs.py](../orderbook/costs.py).
 
 I assumed negligible order size, immediate placement and cancellation, and the ability to short. I can’t recover cancellations ahead of an order or hidden liquidity. The timing also differs from the one-second taker study, so the difference in returns cannot be attributed to entry method alone.
 

@@ -5,7 +5,7 @@ The project uses [uv](https://github.com/astral-sh/uv#installation) and Python 3
 ## With the saved results
 
 ```sh
-uv run --frozen python costs.py --example
+uv run --frozen python -m orderbook.costs --example
 uv run --frozen pytest -q
 uv run --frozen --with jupyterlab jupyter lab --ServerApp.root_dir=. notebooks/project_walkthrough.ipynb
 ```
@@ -27,17 +27,17 @@ For both markets, `uv run --frozen python recorder.py` writes to `data/` until i
 The first three commands below rebuild forecasts, daily scores and charts. The other studies each read the recordings directly.
 
 ```sh
-uv run --frozen python run_all.py
-uv run --frozen python stability.py
-uv run --frozen python plots.py
-uv run --frozen python regimes.py
-uv run --frozen python interaction.py
-uv run --frozen python regime_costs.py
-uv run --frozen python passive.py
-uv run --frozen python avoidance.py
+uv run --frozen python -m orderbook.run_all
+uv run --frozen python -m orderbook.stability
+uv run --frozen python -m orderbook.plots
+uv run --frozen python -m orderbook.regimes
+uv run --frozen python -m orderbook.interaction
+uv run --frozen python -m orderbook.regime_costs
+uv run --frozen python -m orderbook.passive
+uv run --frozen python -m orderbook.avoidance
 ```
 
-Reports and predictions go to `results/`. [plots.py](../plots.py) saves PNG and SVG charts in `results/figures/`. Each of the last five scripts creates a ZIP containing aggregate tables and a chart. The passive replay needs trade prints as well as quotes. The risk study repeats that replay internally.
+Reports and predictions go to `results/`. [plots.py](../orderbook/plots.py) saves PNG and SVG charts in `results/figures/`. Each of the last five scripts creates a ZIP containing aggregate tables and a chart. The passive replay needs trade prints as well as quotes. The risk study repeats that replay internally.
 
 ## Optional macOS jobs
 

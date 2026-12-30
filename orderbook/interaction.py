@@ -9,8 +9,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import polars as pl
 
-import features as F
-import regimes as R
+from . import DATA, RESULTS
+from . import features as F
+from . import regimes as R
 
 BANDS = R.LEVELS["rv_30s"]
 ONE_HOUR = F.rows(3600)
@@ -115,9 +116,9 @@ def chart(pairs: pl.DataFrame, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=F.DATA)
+    parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--products", nargs="+", default=["BTC-USD", "ETH-USD"])
-    parser.add_argument("--output", type=Path, default=R.RESULTS)
+    parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
     days, limits = [], []
     for product in dict.fromkeys(args.products):

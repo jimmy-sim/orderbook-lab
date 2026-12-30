@@ -1,7 +1,7 @@
 """Rebuild the Phase 1 forecasts, trading simulations and fixed-rule results.
 
-    uv run --frozen python run_all.py                      # all products found in data/
-    uv run --frozen python run_all.py --products BTC-USD
+    uv run --frozen python -m orderbook.run_all                      # all products found in data/
+    uv run --frozen python -m orderbook.run_all --products BTC-USD
 
 Writes to results/:
   data_summary.csv     rows, coverage, segments and matched trade counts
@@ -21,12 +21,11 @@ from pathlib import Path
 
 import polars as pl
 
-import costs as C
-import evaluate as E
-import features as F
-import fixed_holdout as H
-
-RESULTS = Path(__file__).parent / "results"
+from . import DATA, RESULTS
+from . import costs as C
+from . import evaluate as E
+from . import features as F
+from . import fixed_holdout as H
 
 
 def summarize(df: pl.DataFrame, product: str) -> dict:
@@ -45,7 +44,7 @@ def summarize(df: pl.DataFrame, product: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--products", nargs="+", default=None)
-    ap.add_argument("--data", type=Path, default=F.DATA)
+    ap.add_argument("--data", type=Path, default=DATA)
     args = ap.parse_args()
     products = args.products or sorted(p.name.split("=", 1)[1] for p in (args.data / "book").glob("product=*"))
     RESULTS.mkdir(exist_ok=True)

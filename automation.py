@@ -39,10 +39,10 @@ def main() -> int:
         started_epoch = time.time()
         write_status(state="running", started_at=started)
         try:
-            for script in ("run_all.py", "stability.py", "plots.py"):
-                print(f"{now()} starting {script}", flush=True)
-                subprocess.run([sys.executable, "-u", script], cwd=ROOT, check=True)
-                print(f"{now()} finished {script}", flush=True)
+            for module in ("orderbook.run_all", "orderbook.stability", "orderbook.plots"):
+                print(f"{now()} starting {module}", flush=True)
+                subprocess.run([sys.executable, "-u", "-m", module], cwd=ROOT, check=True)
+                print(f"{now()} finished {module}", flush=True)
             outputs = [ROOT / "results" / name for name in (
                 "data_summary.csv", "model_metrics.csv", "cost_fee_grid.csv", "daily_stability.csv",
                 "fixed_holdout_daily.csv",

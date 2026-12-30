@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import features as F
-import passive as P
+from orderbook import features as F
+from orderbook import passive as P
 
 START = P.CUTOFF_NS + 2 * P.SECOND
 

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import polars as pl
 import pytest
 
-from fixed_holdout import daily
+from orderbook.fixed_holdout import daily
 
 
 def test_fixed_rule_excludes_prior_data_and_keeps_utc_days_separate():

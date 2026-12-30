@@ -22,7 +22,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
-from features import FEATURES, HORIZONS_S, LABELS
+from .features import FEATURES, HORIZONS_S, LABELS
 
 N_BLOCKS = 5
 EMBARGO_S = 2 * max(HORIZONS_S)
@@ -145,7 +145,7 @@ def feature_ics(df: pl.DataFrame, product: str) -> pl.DataFrame:
 if __name__ == "__main__":
     import sys
 
-    from features import build_product
+    from .features import build_product
     product = sys.argv[1] if len(sys.argv) > 1 else "BTC-USD"
     df = build_product(product)
     m, _ = evaluate(df, product)

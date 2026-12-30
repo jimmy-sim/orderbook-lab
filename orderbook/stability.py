@@ -10,7 +10,8 @@ from pathlib import Path
 
 import polars as pl
 
-RESULTS = Path(__file__).parent / "results"
+from . import RESULTS
+
 PRODUCTS = ("BTC-USD", "ETH-USD")
 
 

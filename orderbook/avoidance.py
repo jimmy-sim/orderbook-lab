@@ -13,10 +13,11 @@ from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-import costs
-import features as F
-import passive as P
-from fixed_holdout import CUTOFF_NS, CUTOFF_UTC
+from . import DATA, RESULTS
+from . import costs
+from . import features as F
+from . import passive as P
+from .fixed_holdout import CUTOFF_NS, CUTOFF_UTC
 
 FEATURES = ["imbalance_abs", "log_depth", "log1p_spread_bps",
             "signed_move_1s", "volatility_1s", "missing_history"]
@@ -194,9 +195,9 @@ def chart(summary: pl.DataFrame, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=F.DATA)
+    parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--products", nargs="+", default=["BTC-USD", "ETH-USD"])
-    parser.add_argument("--output", type=Path, default=costs.RESULTS)
+    parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
     results, models = zip(*(replay(args.data, p) for p in dict.fromkeys(args.products)))
     daily = pl.concat(results)

@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import avoidance as A
-import passive as P
+from orderbook import avoidance as A
+from orderbook import passive as P
 
 SECOND, STEP, CUT = P.SECOND, P.STEP, A.CUTOFF_NS
 

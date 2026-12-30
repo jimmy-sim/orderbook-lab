@@ -21,8 +21,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-RESULTS = Path(__file__).parent / "results"
-EXAMPLE_TRADES = Path(__file__).parent / "examples" / "demo_results" / "cost_trades.csv"
+from . import RESULTS, ROOT
+
+EXAMPLE_TRADES = ROOT / "examples" / "demo_results" / "cost_trades.csv"
 
 # (name, maker %, taker %)  -- per side, as a percent of notional
 FEE_TIERS = [

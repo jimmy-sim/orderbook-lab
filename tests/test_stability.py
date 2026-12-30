@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import polars as pl
 import pytest
 
-from stability import daily_product
+from orderbook.stability import daily_product
 
 
 def test_daily_signal_groups_out_of_sample_predictions_by_utc_day(tmp_path):

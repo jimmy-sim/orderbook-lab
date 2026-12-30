@@ -2,7 +2,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-import costs as C
+from orderbook import costs as C
 
 S = 1_000_000_000  # 1s in ns
 

@@ -32,7 +32,8 @@ from pathlib import Path
 
 import polars as pl
 
-DATA = Path(__file__).parent / "data"
+from . import DATA
+
 STEP_MS = 100
 MAX_GAP_MS = 1_000                   # a hole longer than this starts a new segment
 DEPTHS = (1, 3, 5, 10)

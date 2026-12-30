@@ -1,6 +1,6 @@
 import numpy as np
 
-from evaluate import hit_rate, walk_forward
+from orderbook.evaluate import hit_rate, walk_forward
 
 
 def test_walk_forward_is_time_ordered_with_embargo():

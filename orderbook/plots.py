@@ -7,8 +7,6 @@ SVG files to results/figures/ so the published charts stay unchanged.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import matplotlib
 
 if __name__ == "__main__":
@@ -17,11 +15,10 @@ import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
-import costs as C  # noqa: E402
-import features as F  # noqa: E402
+from . import RESULTS  # noqa: E402
+from . import costs as C  # noqa: E402
+from . import features as F  # noqa: E402
 
-ROOT = Path(__file__).parent
-RESULTS = ROOT / "results"
 FIGURES = RESULTS / "figures"
 
 COLORS = {"BTC-USD": "tab:blue", "ETH-USD": "tab:orange"}

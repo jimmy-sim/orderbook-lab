@@ -1,6 +1,6 @@
 """Explore when top-of-book imbalance predicts the one-second mid-price return.
 
-Run independently with uv run --frozen python regimes.py. Only the five
+Run independently with uv run --frozen python -m orderbook.regimes. Only the five
 top-of-book columns are needed. No training, network or trade files required.
 """
 
@@ -12,10 +12,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import polars as pl
 
-import features as F
-from fixed_holdout import CUTOFF_NS, CUTOFF_UTC
+from . import DATA, RESULTS
+from . import features as F
+from .fixed_holdout import CUTOFF_NS, CUTOFF_UTC
 
-RESULTS = Path(__file__).parent / "results"
 LEVELS = {"rv_30s": ("quiet", "medium", "volatile"),
           "depth": ("thin", "medium", "deep")}
 HOURS = ("00–06", "06–12", "12–18", "18–24")
@@ -146,7 +146,7 @@ def chart(daily: pl.DataFrame, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=F.DATA)
+    parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--products", nargs="+", default=["BTC-USD", "ETH-USD"])
     parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()

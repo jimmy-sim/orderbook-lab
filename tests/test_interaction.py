@@ -5,8 +5,8 @@ from zipfile import ZipFile
 import polars as pl
 import pytest
 
-import interaction as I
-from fixed_holdout import CUTOFF_NS
+from orderbook import interaction as I
+from orderbook.fixed_holdout import CUTOFF_NS
 
 
 def test_scores_use_joint_groups_and_keep_undefined_ic_null():

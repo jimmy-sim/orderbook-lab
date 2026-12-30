@@ -30,4 +30,4 @@ The [notebook](../../notebooks/project_walkthrough.ipynb) prints the source it u
 | `avoidance_summary.csv` | Pooled filter results, including returns per original opportunity |
 | `avoidance_models.csv` | Training and test counts, risk cutoffs, standardized coefficients and test AUC |
 
-The depth, interaction and trading studies exported identical thresholds. I kept one copy in `regime_thresholds.csv`. The net columns in `cost_trades.csv` use the reference scenario in [costs.py](../../costs.py). The [README](../../README.md) example recomputes returns from gross and spread using a fee of 5 basis points per side.
+The depth, interaction and trading studies exported identical thresholds. I kept one copy in `regime_thresholds.csv`. The net columns in `cost_trades.csv` use the reference scenario in [costs.py](../../orderbook/costs.py). The [README](../../README.md) example recomputes returns from gross and spread using a fee of 5 basis points per side.
